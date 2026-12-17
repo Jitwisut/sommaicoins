@@ -1,4 +1,5 @@
 "use client";
+import { CredentialsForm } from "./CredentialsForm";
 import { useRouter } from "next/navigation";
 
 import React, { useState, useEffect, useCallback } from "react";
@@ -432,6 +433,10 @@ export function AdminDashboardClient({
                 บันทึกการตั้งค่าทั้งหมด
               </button>
             </form>
+          )}
+
+          {tab === "settings" && currentUser.role === "ADMIN" && (
+            <CredentialsForm email={currentUser.email} />
           )}
 
           {/* AUDIT LOGS */}
