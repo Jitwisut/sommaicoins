@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env.*.local
+.vercel/
+.DS_Store
+public/uploads/
+*.tsbuildinfo
+next-env.d.ts
+.local-media/
+.env.*
+!.env.example
+*.dump
+
+# Local camera originals (site uses public/assets)
+/image/

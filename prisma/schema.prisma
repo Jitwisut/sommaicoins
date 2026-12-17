@@ -1,0 +1,416 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  CURATOR
+  ADMIN
+}
+
+enum ProductStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+  ARCHIVED
+}
+
+enum ConditionGrade {
+  MINT_UNC
+  EXTREMELY_FINE
+  VERY_FINE
+  FINE
+  CIRCULATED
+}
+
+enum ArtifactType3D {
+  COIN_SILVER
+  COIN_BRONZE
+  BANKNOTE
+  GLB_MODEL
+  NONE
+}
+
+enum ShowcaseTheme {
+  AMULET_CLAY
+  AMULET_METAL
+  SILVER_COIN
+  BRONZE_COIN
+  ANTIQUE_BANKNOTE
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  SLIP_SUBMITTED
+  PAID
+  PREPARING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  PROMPTPAY_QR
+  BANK_TRANSFER
+  OMISE_PROMPTPAY
+  STRIPE_PROMPTPAY
+}
+
+enum PaymentStatus {
+  PENDING
+  AWAITING_VERIFICATION
+  VERIFIED
+  FAILED
+  REFUNDED
+}
+
+enum InquiryStatus {
+  OPEN
+  REPLIED
+  CLOSED
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         UserRole  @default(CUSTOMER)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions      Session[]
+  addresses     Address[]
+  cartItems     CartItem[]
+  wishlistItems WishlistItem[]
+  orders        Order[]
+  inquiries     Inquiry[]
+  articles      Article[]
+  auditLogs     AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String?
+  ipAddress String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Category {
+  id           String    @id @default(cuid())
+  slug         String    @unique
+  nameTh       String
+  nameEn       String
+  description  String
+  displayOrder Int       @default(0)
+  coverImage   String?
+  isVisible    Boolean   @default(true)
+  curatorialNote String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id                 String          @id @default(cuid())
+  catalogCode        String          @unique
+  slug               String          @unique
+  nameTh             String
+  nameEn             String
+  subtitle           String?
+  categoryId         String
+  category           Category        @relation(fields: [categoryId], references: [id])
+  yearBE             Int?
+  yearCE             Int?
+  eraLabel           String
+  edition            String?
+  makerOrMint        String
+  country            String
+  material           String
+  dimensions         String
+  weight             String?
+  serialNumber       String?
+  conditionGrade     ConditionGrade  @default(VERY_FINE)
+  conditionNote      String
+  history            String          @db.Text
+  provenanceNote     String          @db.Text
+  priceThb           Int
+  isPriceOnRequest   Boolean         @default(false)
+  stock              Int             @default(1)
+  status             ProductStatus   @default(AVAILABLE)
+  isFeatured         Boolean         @default(false)
+  isNewArrival       Boolean         @default(false)
+  isHeroShowcase      Boolean        @default(false)
+  heroOrder           Int            @default(0)
+  showcaseTheme       ShowcaseTheme  @default(SILVER_COIN)
+  showcaseScale       Float          @default(1.0)
+  showcaseOffsetY     Int            @default(0)
+  showcaseCameraAngle String         @default("front")
+  showcaseCutoutUrl   String?
+  showcaseHeadlineTh  String?
+  showcaseSubwordTh   String?
+  showcaseHeadlineEn  String?
+  showcaseSubwordEn   String?
+  denomination        String?
+  signatures          String?
+  gradeInfo           String?
+  temple              String?
+  moldType            String?
+  consecrator         String?
+  defectNotes         String?        @db.Text
+  historicalRefs      String?        @db.Text
+  artifactType3D      ArtifactType3D @default(COIN_SILVER)
+  modelGlbUrl        String?
+  textureFrontUrl    String?
+  textureBackUrl     String?
+  textureFrontBump   String?
+  textureBackBump    String?
+  is3DPhotoMapped    Boolean         @default(true)
+  authenticityStatus String          @default("UNATTACHED") // UNATTACHED | IN_HOUSE_INSPECTED | CERTIFIED
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  images        ProductImage[]
+  certificates  Certificate[]
+  cartItems     CartItem[]
+  wishlistItems WishlistItem[]
+  orderItems    OrderItem[]
+  inquiries     Inquiry[]
+
+  @@index([categoryId])
+  @@index([status])
+  @@index([isFeatured])
+  @@index([yearCE])
+  @@index([priceThb])
+}
+
+model ProductImage {
+  id           String  @id @default(cuid())
+  productId    String
+  product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url          String
+  highResUrl   String
+  role         String  @default("detail") // front | back | side | detail
+  altTh        String
+  displayOrder Int     @default(0)
+
+  @@index([productId])
+}
+
+model Certificate {
+  id              String    @id @default(cuid())
+  productId       String
+  product         Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  issuerName      String
+  certificateNo   String
+  issuedDate      DateTime?
+  gradeOrVerdict  String
+  documentUrl     String?
+  verificationUrl String?
+  notes           String?   @db.Text
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([productId])
+}
+
+model Address {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String   @default("ที่อยู่หลัก")
+  recipientName String
+  phone         String
+  addressLine1  String
+  addressLine2  String?
+  subdistrict   String
+  district      String
+  province      String
+  postalCode    String
+  country       String   @default("ประเทศไทย")
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, productId])
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model Order {
+  id                 String        @id @default(cuid())
+  orderNumber        String        @unique
+  idempotencyKey     String?       @unique
+  userId             String
+  user               User          @relation(fields: [userId], references: [id])
+  status             OrderStatus   @default(PENDING_PAYMENT)
+  subtotalThb        Int
+  shippingThb        Int           @default(0)
+  insuranceThb       Int           @default(0)
+  totalThb           Int
+  shippingMethod     String        @default("INSURED_EMS")
+  shippingName       String
+  shippingPhone      String
+  shippingAddress    String        @db.Text
+  trackingCarrier    String?
+  trackingNumber     String?
+  customerNote       String?       @db.Text
+  adminNote          String?       @db.Text
+  paidAt             DateTime?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  cancelledAt        DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  items        OrderItem[]
+  transactions PaymentTransaction[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [productId], references: [id])
+  catalogCode String
+  productName String
+  unitPrice   Int
+  quantity    Int     @default(1)
+  imageUrl    String?
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model PaymentTransaction {
+  id              String        @id @default(cuid())
+  orderId         String
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider        String        @default("promptpay_sandbox")
+  method          PaymentMethod @default(PROMPTPAY_QR)
+  status          PaymentStatus @default(PENDING)
+  amountThb       Int
+  promptPayRef    String?
+  qrPayload       String?       @db.Text
+  slipImageUrl    String?
+  providerTxId    String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  rejectionReason String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model Inquiry {
+  id           String        @id @default(cuid())
+  userId       String?
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  productId    String?
+  product      Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  categorySlug String?
+  senderName   String
+  senderEmail  String
+  senderPhone  String?
+  subject      String
+  message      String        @db.Text
+  status       InquiryStatus @default(OPEN)
+  adminReply   String?       @db.Text
+  repliedAt    DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([status])
+  @@index([productId])
+}
+
+model Article {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  titleTh     String
+  titleEn     String?
+  excerpt     String    @db.Text
+  content     String    @db.Text
+  category    String
+  eraTag      String?
+  coverImage  String?
+  authorId    String?
+  author      User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  isPublished Boolean   @default(true)
+  publishedAt DateTime? @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([isPublished])
+}
+
+model StoreSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail String?
+  actorRole  String?
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType])
+  @@index([actorId])
+}

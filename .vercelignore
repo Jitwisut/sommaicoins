@@ -1,0 +1,9 @@
+.env
+.env.*
+.next/
+node_modules/
+image/
+public/uploads/
+*.tsbuildinfo
+.local-media/
+*.dump

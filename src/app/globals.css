@@ -1,0 +1,249 @@
+@import "tailwindcss";
+
+:root {
+  /* Siam Archival Print Theme — Crisp Mulberry Rag, Sumi Ink, Cinnabar Seal & Deep Temple Lacquer (Solid Colors Only) */
+  --bg-ivory: #F7F5F0;
+  --bg-beige: #EAE5DA;
+  --bg-surface: #FCFBF8;
+  --ink-charcoal: #141513;
+  --ink-secondary: #3E403B;
+  --ink-muted: #5F615A;
+  --ink-stone: #7A7B73;
+  --accent-seal: #8E2920;
+  --accent-seal-dark: #6E1E17;
+  --accent-brass: #8A6A34;
+  --accent-brass-dark: #6D5224;
+  --accent-bronze: #5B3E2B;
+  --accent-olive: #17221E;
+  --accent-burgundy: #8E2920;
+  --border-hairline: #CFC9BC;
+  --border-strong: #141513;
+  --status-danger: #8E2920;
+  --status-success: #1F4734;
+
+  /* Dynamic Collection Panel CSS Custom Properties (default Indigo Slate Vault) */
+  --collection-panel: #232A30;
+  --collection-text: #F5F2EB;
+  --collection-accent: #C9AA6E;
+  --collection-border: #3E474F;
+  --collection-muted: #C8CFD4;
+  --collection-watermark: rgba(245, 242, 235, 0.06);
+}
+
+@theme inline {
+  --color-ivory: #F7F5F0;
+  --color-beige: #EAE5DA;
+  --color-surface: #FCFBF8;
+  --color-charcoal: #141513;
+  --color-secondary: #3E403B;
+  --color-muted: #5F615A;
+  --color-stone: #7A7B73;
+  --color-seal: #8E2920;
+  --color-seal-dark: #6E1E17;
+  --color-brass: #8A6A34;
+  --color-brass-dark: #6D5224;
+  --color-bronze: #5B3E2B;
+  --color-olive: #17221E;
+  --color-burgundy: #8E2920;
+  --color-border: #CFC9BC;
+  --color-border-strong: #141513;
+  --color-danger: #8E2920;
+  --color-success: #1F4734;
+
+  --font-sans: var(--font-anuphan), "Anuphan", system-ui, sans-serif;
+  --font-ui-en: var(--font-dm-mono), var(--font-anuphan), monospace;
+  --font-serif: var(--font-bodoni), var(--font-taviraj), Georgia, serif;
+  --font-serif-thai: var(--font-taviraj), var(--font-bodoni), serif;
+}
+
+html {
+  background-color: var(--bg-ivory);
+  color: var(--ink-charcoal);
+  scroll-behavior: smooth;
+  font-size: 16px;
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--ink-charcoal);
+  font-family: var(--font-anuphan), "Anuphan", sans-serif;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-seal);
+  outline-offset: 2px;
+}
+
+@layer components {
+  /* Fine-Press Editorial Typography Classes */
+  .font-editorial {
+    font-family: var(--font-bodoni), var(--font-taviraj), Georgia, serif;
+  }
+
+  .font-heritage-th {
+    font-family: var(--font-taviraj), var(--font-bodoni), serif;
+  }
+
+  .font-ui-en {
+    font-family: var(--font-dm-mono), var(--font-anuphan), monospace;
+  }
+
+  .archival-label {
+    font-family: var(--font-dm-mono), monospace;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  /* Double-rule fine-press archival section rule */
+  .archival-rule {
+    border-top: 2px solid var(--ink-charcoal);
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  /* Traditional Cinnabar Seal Square Dot */
+  .seal-mark {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background-color: var(--accent-seal);
+    flex-shrink: 0;
+  }
+
+  /* Architectural Print-Press Buttons — Sharp 2–3px geometry, solid ink, zero glow */
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.7rem 1.5rem;
+    background-color: var(--ink-charcoal);
+    color: var(--bg-ivory);
+    border: 1px solid var(--ink-charcoal);
+    border-radius: 2px;
+    font-weight: 500;
+    font-size: 0.94rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-seal);
+    border-color: var(--accent-seal);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.7rem 1.5rem;
+    background-color: transparent;
+    color: var(--ink-charcoal);
+    border: 1px solid var(--ink-charcoal);
+    border-radius: 2px;
+    font-weight: 500;
+    font-size: 0.94rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--ink-charcoal);
+    color: var(--bg-ivory);
+  }
+
+  .btn-brass {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.7rem 1.5rem;
+    background-color: var(--accent-seal);
+    color: #FCFBF8;
+    border: 1px solid var(--accent-seal);
+    border-radius: 2px;
+    font-weight: 500;
+    font-size: 0.94rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background-color 180ms ease, border-color 180ms ease;
+  }
+
+  .btn-brass:hover:not(:disabled) {
+    background-color: var(--accent-seal-dark);
+    border-color: var(--accent-seal-dark);
+  }
+
+  .input-archival {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.65rem 0.9rem;
+    background-color: var(--bg-surface);
+    color: var(--ink-charcoal);
+    border: 1px solid #BDB7AA;
+    border-radius: 2px;
+    font-size: 0.98rem;
+    line-height: 1.5;
+    transition: border-color 150ms ease;
+  }
+
+  .input-archival:focus {
+    border-color: var(--ink-charcoal);
+    outline: none;
+    box-shadow: 0 0 0 1px var(--ink-charcoal);
+  }
+
+  .input-archival::placeholder {
+    color: var(--ink-muted);
+  }
+}
+
+.archival-scroll::-webkit-scrollbar {
+  height: 5px;
+}
+.archival-scroll::-webkit-scrollbar-track {
+  background: var(--bg-beige);
+}
+.archival-scroll::-webkit-scrollbar-thumb {
+  background: var(--ink-charcoal);
+}
+
+.specimen-control {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.specimen-control:hover { background: rgb(255 255 255 / 12%); }
+.specimen-print { animation: reveal-print 420ms ease-out; }
+@keyframes reveal-print { from { opacity: 0.25; } to { opacity: 1; } }

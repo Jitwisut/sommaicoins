@@ -1,0 +1,486 @@
+{
+  "qing-xuantong-3-silver-dollar-1911": {
+    "kind": "coin",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/qing-xuantong-3-silver-dollar-1911/01_front.webp",
+        "highResUrl": "/assets/items/qing-xuantong-3-silver-dollar-1911/01_front_hi.webp",
+        "sourceFile": "IMG_3895.HEIC",
+        "width": 1459,
+        "height": 1459
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/qing-xuantong-3-silver-dollar-1911/02_back.webp",
+        "highResUrl": "/assets/items/qing-xuantong-3-silver-dollar-1911/02_back_hi.webp",
+        "sourceFile": "IMG_3896.HEIC",
+        "width": 1204,
+        "height": 1204
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/qing-xuantong-3-silver-dollar-1911/06_detail.webp",
+        "highResUrl": "/assets/items/qing-xuantong-3-silver-dollar-1911/06_detail_hi.webp",
+        "sourceFile": "IMG_3893.HEIC",
+        "width": 1490,
+        "height": 1490
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/qing-xuantong-3-silver-dollar-1911/tex_front.webp",
+      "frontBump": "/assets/items/qing-xuantong-3-silver-dollar-1911/tex_front_bump.webp",
+      "back": "/assets/items/qing-xuantong-3-silver-dollar-1911/tex_back.webp",
+      "backBump": "/assets/items/qing-xuantong-3-silver-dollar-1911/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/qing-xuantong-3-silver-dollar-1911/cutout.webp"
+  },
+  "roc-sun-yat-sen-memento-dollar-1927": {
+    "kind": "coin",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/01_front.webp",
+        "highResUrl": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/01_front_hi.webp",
+        "sourceFile": "IMG_3898.HEIC",
+        "width": 1454,
+        "height": 1454
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/02_back.webp",
+        "highResUrl": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/02_back_hi.webp",
+        "sourceFile": "IMG_3900.HEIC",
+        "width": 1228,
+        "height": 1228
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/03_detail.webp",
+        "highResUrl": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/03_detail_hi.webp",
+        "sourceFile": "IMG_3899.HEIC",
+        "width": 1072,
+        "height": 1072
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/tex_front.webp",
+      "frontBump": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/tex_front_bump.webp",
+      "back": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/tex_back.webp",
+      "backBump": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/roc-sun-yat-sen-memento-dollar-1927/cutout.webp"
+  },
+  "british-trade-dollar-1901": {
+    "kind": "coin",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/british-trade-dollar-1901/01_front.webp",
+        "highResUrl": "/assets/items/british-trade-dollar-1901/01_front_hi.webp",
+        "sourceFile": "IMG_3903.HEIC",
+        "width": 1112,
+        "height": 1112
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/british-trade-dollar-1901/02_back.webp",
+        "highResUrl": "/assets/items/british-trade-dollar-1901/02_back_hi.webp",
+        "sourceFile": "IMG_3904.HEIC",
+        "width": 1130,
+        "height": 1130
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/british-trade-dollar-1901/03_detail.webp",
+        "highResUrl": "/assets/items/british-trade-dollar-1901/03_detail_hi.webp",
+        "sourceFile": "IMG_3902.HEIC",
+        "width": 1125,
+        "height": 1125
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/british-trade-dollar-1901/tex_front.webp",
+      "frontBump": "/assets/items/british-trade-dollar-1901/tex_front_bump.webp",
+      "back": "/assets/items/british-trade-dollar-1901/tex_back.webp",
+      "backBump": "/assets/items/british-trade-dollar-1901/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/british-trade-dollar-1901/cutout.webp"
+  },
+  "japan-meiji-29-one-yen-1896": {
+    "kind": "coin",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/japan-meiji-29-one-yen-1896/01_front.webp",
+        "highResUrl": "/assets/items/japan-meiji-29-one-yen-1896/01_front_hi.webp",
+        "sourceFile": "IMG_3906.HEIC",
+        "width": 1195,
+        "height": 1195
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/japan-meiji-29-one-yen-1896/02_back.webp",
+        "highResUrl": "/assets/items/japan-meiji-29-one-yen-1896/02_back_hi.webp",
+        "sourceFile": "IMG_3907.HEIC",
+        "width": 1185,
+        "height": 1185
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/japan-meiji-29-one-yen-1896/03_detail.webp",
+        "highResUrl": "/assets/items/japan-meiji-29-one-yen-1896/03_detail_hi.webp",
+        "sourceFile": "IMG_3905.HEIC",
+        "width": 1137,
+        "height": 1137
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/japan-meiji-29-one-yen-1896/tex_front.webp",
+      "frontBump": "/assets/items/japan-meiji-29-one-yen-1896/tex_front_bump.webp",
+      "back": "/assets/items/japan-meiji-29-one-yen-1896/tex_back.webp",
+      "backBump": "/assets/items/japan-meiji-29-one-yen-1896/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/japan-meiji-29-one-yen-1896/cutout.webp"
+  },
+  "french-indochina-1-piastre-1931": {
+    "kind": "coin",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/french-indochina-1-piastre-1931/01_front.webp",
+        "highResUrl": "/assets/items/french-indochina-1-piastre-1931/01_front_hi.webp",
+        "sourceFile": "IMG_3910.HEIC",
+        "width": 1476,
+        "height": 1476
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/french-indochina-1-piastre-1931/02_back.webp",
+        "highResUrl": "/assets/items/french-indochina-1-piastre-1931/02_back_hi.webp",
+        "sourceFile": "IMG_3911.HEIC",
+        "width": 1247,
+        "height": 1247
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/french-indochina-1-piastre-1931/03_detail.webp",
+        "highResUrl": "/assets/items/french-indochina-1-piastre-1931/03_detail_hi.webp",
+        "sourceFile": "IMG_3909.HEIC",
+        "width": 1475,
+        "height": 1475
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/french-indochina-1-piastre-1931/tex_front.webp",
+      "frontBump": "/assets/items/french-indochina-1-piastre-1931/tex_front_bump.webp",
+      "back": "/assets/items/french-indochina-1-piastre-1931/tex_back.webp",
+      "backBump": "/assets/items/french-indochina-1-piastre-1931/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/french-indochina-1-piastre-1931/cutout.webp"
+  },
+  "mexico-8-reales-1896-mo-am": {
+    "kind": "coin",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/mexico-8-reales-1896-mo-am/01_front.webp",
+        "highResUrl": "/assets/items/mexico-8-reales-1896-mo-am/01_front_hi.webp",
+        "sourceFile": "IMG_3914.HEIC",
+        "width": 1483,
+        "height": 1483
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/mexico-8-reales-1896-mo-am/02_back.webp",
+        "highResUrl": "/assets/items/mexico-8-reales-1896-mo-am/02_back_hi.webp",
+        "sourceFile": "IMG_3916.HEIC",
+        "width": 1424,
+        "height": 1424
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/mexico-8-reales-1896-mo-am/05_detail.webp",
+        "highResUrl": "/assets/items/mexico-8-reales-1896-mo-am/05_detail_hi.webp",
+        "sourceFile": "IMG_3917.HEIC",
+        "width": 1363,
+        "height": 1363
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/mexico-8-reales-1896-mo-am/tex_front.webp",
+      "frontBump": "/assets/items/mexico-8-reales-1896-mo-am/tex_front_bump.webp",
+      "back": "/assets/items/mexico-8-reales-1896-mo-am/tex_back.webp",
+      "backBump": "/assets/items/mexico-8-reales-1896-mo-am/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/mexico-8-reales-1896-mo-am/cutout.webp"
+  },
+  "rama-ix-50th-royal-wedding-2543": {
+    "kind": "coin_capsule",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/rama-ix-50th-royal-wedding-2543/01_front.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-royal-wedding-2543/01_front_hi.webp",
+        "sourceFile": "IMG_3919.HEIC",
+        "width": 1482,
+        "height": 1482
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/rama-ix-50th-royal-wedding-2543/02_back.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-royal-wedding-2543/02_back_hi.webp",
+        "sourceFile": "IMG_3923.HEIC",
+        "width": 1499,
+        "height": 1499
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/rama-ix-50th-royal-wedding-2543/07_detail.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-royal-wedding-2543/07_detail_hi.webp",
+        "sourceFile": "IMG_3924.HEIC",
+        "width": 1494,
+        "height": 1494
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/rama-ix-50th-royal-wedding-2543/tex_front.webp",
+      "frontBump": "/assets/items/rama-ix-50th-royal-wedding-2543/tex_front_bump.webp",
+      "back": "/assets/items/rama-ix-50th-royal-wedding-2543/tex_back.webp",
+      "backBump": "/assets/items/rama-ix-50th-royal-wedding-2543/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/rama-ix-50th-royal-wedding-2543/cutout.webp"
+  },
+  "rama-ix-50th-coronation-2543": {
+    "kind": "coin_capsule",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/rama-ix-50th-coronation-2543/01_front.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-coronation-2543/01_front_hi.webp",
+        "sourceFile": "IMG_3926.HEIC",
+        "width": 1497,
+        "height": 1497
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/rama-ix-50th-coronation-2543/02_back.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-coronation-2543/02_back_hi.webp",
+        "sourceFile": "IMG_3928.HEIC",
+        "width": 1482,
+        "height": 1482
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/rama-ix-50th-coronation-2543/03_detail.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-coronation-2543/03_detail_hi.webp",
+        "sourceFile": "IMG_3925.HEIC",
+        "width": 1466,
+        "height": 1466
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/rama-ix-50th-coronation-2543/04_detail.webp",
+        "highResUrl": "/assets/items/rama-ix-50th-coronation-2543/04_detail_hi.webp",
+        "sourceFile": "IMG_3927.HEIC",
+        "width": 1288,
+        "height": 1288
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/rama-ix-50th-coronation-2543/tex_front.webp",
+      "frontBump": "/assets/items/rama-ix-50th-coronation-2543/tex_front_bump.webp",
+      "back": "/assets/items/rama-ix-50th-coronation-2543/tex_back.webp",
+      "backBump": "/assets/items/rama-ix-50th-coronation-2543/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/rama-ix-50th-coronation-2543/cutout.webp"
+  },
+  "revenue-department-85th-anniversary-2543": {
+    "kind": "coin_bronze_capsule",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/revenue-department-85th-anniversary-2543/01_front.webp",
+        "highResUrl": "/assets/items/revenue-department-85th-anniversary-2543/01_front_hi.webp",
+        "sourceFile": "IMG_3930.HEIC",
+        "width": 1391,
+        "height": 1391
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/revenue-department-85th-anniversary-2543/02_back.webp",
+        "highResUrl": "/assets/items/revenue-department-85th-anniversary-2543/02_back_hi.webp",
+        "sourceFile": "IMG_3931.HEIC",
+        "width": 1436,
+        "height": 1436
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/revenue-department-85th-anniversary-2543/03_detail.webp",
+        "highResUrl": "/assets/items/revenue-department-85th-anniversary-2543/03_detail_hi.webp",
+        "sourceFile": "IMG_3929.HEIC",
+        "width": 1107,
+        "height": 1107
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/revenue-department-85th-anniversary-2543/04_detail.webp",
+        "highResUrl": "/assets/items/revenue-department-85th-anniversary-2543/04_detail_hi.webp",
+        "sourceFile": "IMG_3932.HEIC",
+        "width": 1164,
+        "height": 1164
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/revenue-department-85th-anniversary-2543/tex_front.webp",
+      "frontBump": "/assets/items/revenue-department-85th-anniversary-2543/tex_front_bump.webp",
+      "back": "/assets/items/revenue-department-85th-anniversary-2543/tex_back.webp",
+      "backBump": "/assets/items/revenue-department-85th-anniversary-2543/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/revenue-department-85th-anniversary-2543/cutout.webp"
+  },
+  "siam-banknote-type1-1-baht-2465": {
+    "kind": "banknote",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/siam-banknote-type1-1-baht-2465/01_front.webp",
+        "highResUrl": "/assets/items/siam-banknote-type1-1-baht-2465/01_front_hi.webp",
+        "sourceFile": "IMG_4334.HEIC",
+        "width": 1600,
+        "height": 1200
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/siam-banknote-type1-1-baht-2465/03_detail.webp",
+        "highResUrl": "/assets/items/siam-banknote-type1-1-baht-2465/03_detail_hi.webp",
+        "sourceFile": "IMG_4336.HEIC",
+        "width": 1600,
+        "height": 1200
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/siam-banknote-type1-1-baht-2465/tex_front.webp",
+      "frontBump": "/assets/items/siam-banknote-type1-1-baht-2465/tex_front_bump.webp",
+      "back": "/assets/items/siam-banknote-type1-1-baht-2465/tex_back.webp",
+      "backBump": "/assets/items/siam-banknote-type1-1-baht-2465/tex_front_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/siam-banknote-type1-1-baht-2465/cutout.webp"
+  },
+  "siam-banknote-type2-5-baht-2474": {
+    "kind": "banknote",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/siam-banknote-type2-5-baht-2474/01_front.webp",
+        "highResUrl": "/assets/items/siam-banknote-type2-5-baht-2474/01_front_hi.webp",
+        "sourceFile": "IMG_4339.HEIC",
+        "width": 1600,
+        "height": 1173
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/siam-banknote-type2-5-baht-2474/02_back.webp",
+        "highResUrl": "/assets/items/siam-banknote-type2-5-baht-2474/02_back_hi.webp",
+        "sourceFile": "IMG_4340.HEIC",
+        "width": 1600,
+        "height": 1116
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/siam-banknote-type2-5-baht-2474/03_detail.webp",
+        "highResUrl": "/assets/items/siam-banknote-type2-5-baht-2474/03_detail_hi.webp",
+        "sourceFile": "IMG_4337.HEIC",
+        "width": 1600,
+        "height": 1159
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/siam-banknote-type2-5-baht-2474/tex_front.webp",
+      "frontBump": "/assets/items/siam-banknote-type2-5-baht-2474/tex_front_bump.webp",
+      "back": "/assets/items/siam-banknote-type2-5-baht-2474/tex_back.webp",
+      "backBump": "/assets/items/siam-banknote-type2-5-baht-2474/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/siam-banknote-type2-5-baht-2474/cutout.webp"
+  },
+  "siam-banknote-type3-rama7-5-baht-2477": {
+    "kind": "banknote",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/01_front.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/01_front_hi.webp",
+        "sourceFile": "IMG_4344.heic",
+        "width": 1600,
+        "height": 1187
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/02_back.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/02_back_hi.webp",
+        "sourceFile": "IMG_4346.heic",
+        "width": 1600,
+        "height": 1062
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/04_detail.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/04_detail_hi.webp",
+        "sourceFile": "IMG_4343.heic",
+        "width": 1600,
+        "height": 1128
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/tex_front.webp",
+      "frontBump": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/tex_front_bump.webp",
+      "back": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/tex_back.webp",
+      "backBump": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/siam-banknote-type3-rama7-5-baht-2477/cutout.webp"
+  },
+  "siam-banknote-type3-rama8-5-baht-2479": {
+    "kind": "banknote",
+    "images": [
+      {
+        "role": "front",
+        "url": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/01_front.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/01_front_hi.webp",
+        "sourceFile": "IMG_4351.HEIC",
+        "width": 1600,
+        "height": 1187
+      },
+      {
+        "role": "back",
+        "url": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/02_back.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/02_back_hi.webp",
+        "sourceFile": "IMG_4353.HEIC",
+        "width": 1600,
+        "height": 1138
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/04_detail.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/04_detail_hi.webp",
+        "sourceFile": "IMG_4349.HEIC",
+        "width": 1600,
+        "height": 1094
+      },
+      {
+        "role": "detail",
+        "url": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/06_detail.webp",
+        "highResUrl": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/06_detail_hi.webp",
+        "sourceFile": "IMG_4352.HEIC",
+        "width": 1600,
+        "height": 1128
+      }
+    ],
+    "textures3d": {
+      "front": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/tex_front.webp",
+      "frontBump": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/tex_front_bump.webp",
+      "back": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/tex_back.webp",
+      "backBump": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/tex_back_bump.webp"
+    },
+    "cutoutUrl": "/assets/items/siam-banknote-type3-rama8-5-baht-2479/cutout.webp"
+  }
+}
