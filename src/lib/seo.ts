@@ -1,3 +1,4 @@
+import { siteOrigin } from "./deployment.mjs";
 import type { Metadata } from "next";
 import type { ConditionGrade, ProductStatus } from "@prisma/client";
 import type { StoreSettingsMap } from "@/lib/settings";
@@ -32,7 +33,7 @@ export interface BreadcrumbItem {
 }
 
 export function getSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const raw = siteOrigin(process.env.NEXT_PUBLIC_SITE_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL) || "http://localhost:3000";
   return raw.replace(/\/+$/, "");
 }
 

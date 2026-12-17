@@ -6,7 +6,7 @@
 
 ใช้ Node.js 24 กับ npm ในโฟลเดอร์โครงการ เครื่องใหม่ให้รัน `npm ci` และ `npx prisma generate` ก่อน จากนั้นคัดลอก `.env.example` เป็น `.env.deploy.local` เฉพาะเมื่อยังไม่มีไฟล์นี้
 
-เครื่องที่ใช้เตรียมโปรเจกต์มีไฟล์ `.env.deploy.local` พร้อมค่า SESSION_SECRET และ SEED_ADMIN_PASSWORD ที่สุ่มให้แล้ว เก็บรหัสแอดมินไว้ในตัวจัดการรหัสผ่าน ห้ามส่งไฟล์นี้เข้าคลังโค้ด แชต หรือแนบให้บุคคลอื่น เก็บ `.env` เดิมไว้สำหรับฐานในเครื่อง
+ตั้ง SESSION_SECRET และ SEED_ADMIN_PASSWORD แยกกันใน `.env.deploy.local` เก็บรหัสแอดมินไว้ในตัวจัดการรหัสผ่าน ห้ามส่งไฟล์นี้เข้าคลังโค้ด แชต หรือแนบให้บุคคลอื่น เก็บ `.env` เดิมไว้สำหรับฐานในเครื่อง
 
 | ตัวแปร | กรอกอะไร | เพิ่มใน Vercel |
 | --- | --- | --- |
@@ -15,13 +15,19 @@
 | SEED_ADMIN_EMAIL | อีเมลแอดมินจริง | ไม่ |
 | SEED_ADMIN_PASSWORD | รหัสผ่านใหม่ 16–128 ตัวอักษร | ไม่ |
 | SESSION_SECRET | ค่าสุ่มอย่างน้อย 32 ตัวอักษร | ใช่ |
-| NEXT_PUBLIC_SITE_URL | ที่อยู่เว็บ เช่น https://ชื่อโปรเจกต์.vercel.app | ใช่ |
-| B2_ENDPOINT | Endpoint ของ bucket ใส่ https:// นำหน้า ไม่มีชื่อ bucket ต่อท้าย | ใช่ |
+| NEXT_PUBLIC_SITE_URL | ถ้าเว้นว่าง จะใช้ VERCEL_PROJECT_PRODUCTION_URL อัตโนมัติ | ถ้าต้องการกำหนดโดเมนเอง |
+| B2_ENDPOINT | Endpoint ของ bucket ใส่หรือเว้น https:// นำหน้าได้ ไม่มีชื่อ bucket ต่อท้าย | ใช่ |
 | B2_BUCKET | ชื่อ private bucket | ใช่ |
 | B2_KEY_ID | keyID ของ Application Key | ใช่ |
 | B2_APPLICATION_KEY | applicationKey ที่แสดงตอนสร้าง | ใช่ |
 
-## ตั้งค่าฐานและไฟล์
+## เมื่อย้ายสินค้าเข้า Neon แล้ว
+
+ข้าม `neon:init` หากมีสินค้าแล้วและยังไม่มีผู้ใช้ ให้ตรวจว่า URL ทั้งสองชี้ไปยังฐานที่ต้องการ กรอกอีเมลและรหัสแอดมินในเครื่อง แล้วรัน `npm run neon:admin` ครั้งเดียว คำสั่งนี้จะหยุดถ้ามีผู้ใช้อยู่แล้ว จากนั้นตรวจ B2 ด้วย `npm run deploy:check`
+
+Vercel ไม่ได้รับ `.env.deploy.local` จาก GitHub ให้ใส่6 ค่าที่จำเป็นตามตารางใน Production แล้ว Redeploy โปรเจกต์เดิม หากพบข้อความ Missing or invalid B2 configuration ให้เช็กทั้ง 4 ค่า B2 รวมถึงภูมิภาคใน Endpoint
+
+## ตั้งค่าฐานและไฟล์สำหรับฐานใหม่
 
 1. สร้างฐานว่างบน [Neon](https://neon.com/docs/guides/prisma) แล้วคัดลอก connection string ทั้งสองแบบ ใส่ URL ทั้งบรรทัดในเครื่องหมายคำพูด
 2. สร้าง private bucket แยกสำหรับร้านบน [Backblaze B2](https://www.backblaze.com/docs/cloud-storage-create-and-manage-app-keys) ใช้ Application Key จำกัดเฉพาะ bucket นี้ ให้สิทธิ์อ่าน เขียน และลบไฟล์ ตั้ง lifecycle สำหรับ prefix `temporary/` เพื่อล้างชิ้นส่วนอัปโหลดที่ค้างและเวอร์ชันเก่า ห้ามตั้งให้ลบไฟล์สินค้าปัจจุบัน รูปและเอกสารที่เผยแพร่ผ่านร้านเข้าถึงได้จาก URL สื่อของเว็บ อย่าอัปโหลดเอกสารที่มีข้อมูลลับ
@@ -31,7 +37,7 @@
 
 ## ทดสอบก่อนเผยแพร่
 
-- สร้างโปรเจกต์ Vercel เลือก Next.js และ Node.js 24 ตั้งค่าตัวแปร 7 ตัวที่ระบุว่าใช้บน Vercel ใน Project Settings → Environment Variables แยก Preview และ Production คนละฐานและ bucket กำหนด URL กับ SESSION_SECRET แยกกัน เปิดการส่ง System Environment Variables ไว้เพื่อให้สคริปต์ตรวจพบ VERCEL
+- สร้างโปรเจกต์ Vercel เลือก Next.js และ Node.js 24 ตั้งค่าตัวแปร 6 ตัวที่ระบุว่าใช้บน Vercel ใน Project Settings → Environment Variables แยก Preview และ Production คนละฐานและ bucket กำหนด URL กับ SESSION_SECRET แยกกัน เปิดการส่ง System Environment Variables ไว้เพื่อให้สคริปต์ตรวจพบ VERCEL
 - ใช้ GitHub private repository หรือ Vercel CLI จากโฟลเดอร์นี้ หากใช้ CLI ให้รัน `npx vercel link` เพื่อลิงก์โปรเจกต์ แล้ว `npx vercel deploy` เพื่อสร้าง Preview ตรวจว่าเลือกทีมและชื่อโปรเจกต์ถูกต้อง
 - Build ใช้ `npm run build` ซึ่งสร้าง Prisma Client และตรวจการตั้งค่าบน Vercel ไม่มีการ seed หรือ migrate ตอน build
 - เปิด /admin เข้าด้วยอีเมลและรหัสผ่านที่กำหนด เลือก **ตั้งค่าร้านค้า** กรอก Facebook เช่น https://www.facebook.com/ชื่อเพจ หรือ https://m.me/ชื่อเพจ และเบอร์โทรไทย แล้วบันทึก เว้นว่างเพื่อซ่อนปุ่ม ตรวจชื่อร้าน ที่อยู่ เวลาทำการ ราคา เงื่อนไขส่งของ และนโยบายคืนสินค้าก่อนเปิดจริง

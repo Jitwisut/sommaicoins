@@ -1,3 +1,4 @@
+import { b2Settings, siteOrigin } from "../src/lib/deployment.mjs";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -43,18 +44,39 @@ async function main() {
       ? process.env
       : parseEnv(readFileSync(".env.deploy.local", "utf8"));
   const pooled = neonURL(env.DATABASE_URL, true);
-  if (mode === "init") {
+  if (mode === "init" || mode === "admin") {
     const direct = neonURL(env.DIRECT_URL, false);
     requireValue(
       direct.hostname === pooled.hostname.replace("-pooler.", ".") &&
         direct.pathname === pooled.pathname,
       "DIRECT_URL and DATABASE_URL must point to the same Neon database",
     );
+    const { z } = await import("zod");
+    const email = env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
+    requireValue(z.string().email().safeParse(email).success, "Invalid SEED_ADMIN_EMAIL");
+    const password = env.SEED_ADMIN_PASSWORD;
     requireValue(
-      env.SEED_ADMIN_PASSWORD?.length >= 16 &&
-        env.SEED_ADMIN_EMAIL?.includes("@"),
-      "Set the initial admin email and a password of at least 16 characters",
+      password?.length >= 16 && password.length <= 128,
+      "Set SEED_ADMIN_PASSWORD to 16–128 characters in .env.deploy.local",
     );
+    if (mode === "admin") {
+      const { hashPassword } = await import("../src/lib/password.ts");
+      const db = new PrismaClient({ datasourceUrl: env.DIRECT_URL });
+      try {
+        const passwordHash = hashPassword(password);
+        await db.$transaction(async (tx) => {
+          requireValue(await tx.product.count(), "Expected an existing catalog");
+          requireValue(!(await tx.user.count()), "Users already exist. No changes made.");
+          await tx.user.create({
+            data: { email, passwordHash, fullName: "ผู้ดูแลร้าน", role: "ADMIN" },
+          });
+        }, { isolationLevel: "Serializable" });
+        console.log("First admin created. Catalog unchanged.");
+      } finally {
+        await db.$disconnect();
+      }
+      return;
+    }
     const dbEnv = { DATABASE_URL: env.DIRECT_URL };
     run("prisma", ["migrate", "deploy"], dbEnv);
     run("tsx", ["prisma/seed.ts"], {
@@ -64,18 +86,21 @@ async function main() {
     });
     return;
   }
-  const region = env.B2_ENDPOINT?.match(
-    /^https:\/\/s3\.([a-z0-9-]+)\.backblazeb2\.com\/?$/,
-  )?.[1];
-  requireValue(
-    region && env.B2_BUCKET && env.B2_KEY_ID && env.B2_APPLICATION_KEY,
-    "Missing or invalid B2 configuration",
-  );
-  requireValue(env.SESSION_SECRET?.length >= 32, "Set SESSION_SECRET");
-  requireValue(
-    URL.parse(env.NEXT_PUBLIC_SITE_URL || "")?.protocol === "https:",
-    "Set NEXT_PUBLIC_SITE_URL to the HTTPS site origin",
-  );
+  const b2 = b2Settings(env.B2_ENDPOINT);
+  const issues = [];
+  if (!b2) issues.push("B2_ENDPOINT must be https://s3.<region>.backblazeb2.com without a bucket or path");
+  for (const key of ["B2_BUCKET", "B2_KEY_ID", "B2_APPLICATION_KEY"]) {
+    if (!env[key]?.trim() || env[key] !== env[key].trim())
+      issues.push(key + " is missing or has surrounding whitespace");
+  }
+  if (!(env.SESSION_SECRET?.trim().length >= 32))
+    issues.push("SESSION_SECRET must have at least 32 characters");
+  const origin = siteOrigin(env.NEXT_PUBLIC_SITE_URL, env.VERCEL_PROJECT_PRODUCTION_URL);
+  const site = URL.parse(origin);
+  if ((origin || mode === "build") && (site?.protocol !== "https:" || site.pathname !== "/" || site.search || site.hash || site.username || site.password))
+    issues.push("NEXT_PUBLIC_SITE_URL must be the HTTPS site origin");
+  const source = mode === "build" ? "Vercel Environment Variables" : ".env.deploy.local";
+  requireValue(!issues.length, ["Check " + source, ...issues].join("\n- "));
   const db = new PrismaClient({ datasourceUrl: env.DATABASE_URL });
   try {
     const admin = await db.user.count({
@@ -103,8 +128,7 @@ async function main() {
   }
   if (mode !== "check") return;
   const client = new S3Client({
-    endpoint: env.B2_ENDPOINT,
-    region,
+    ...b2,
     forcePathStyle: true,
     credentials: {
       accessKeyId: env.B2_KEY_ID,

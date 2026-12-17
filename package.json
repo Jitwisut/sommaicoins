@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "neon:admin": "node scripts/deploy.mjs admin",
     "neon:init": "node scripts/deploy.mjs init",
     "deploy:check": "node scripts/deploy.mjs check",
     "test": "node --import tsx --test tests/*.test.ts"

@@ -19,219 +19,219 @@ import {
 import { formatThb, PRODUCT_STATUS_LABELS } from "@/lib/format";
 
 export function HeritageShowcase({ items }: { items: ShowcaseProduct[] }) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const count = items.length;
+  const [position, setPosition] = useState(0);
+  const indexAt = (n: number) => ((n % count) + count) % count;
+  const activeIndex = indexAt(position);
+  const activeItem = items[activeIndex];
   const [live3DOnStage, setLive3DOnStage] = useState(false);
   const [autoplay, setAutoplay] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-
   const [failedImages, setFailedImages] = useState<string[]>([]);
-
-  // Morphing inspection state
   const [inspectOpen, setInspectOpen] = useState(false);
   const [morphOriginRect, setMorphOriginRect] = useState<DOMRect | null>(null);
-
-  // Direct drag/swipe tracking
-  const [dragOffsetPx, setDragOffsetPx] = useState(0);
-  const isDragging = useRef(false);
-  const dragged = useRef(false);
-  const dragStartX = useRef<number | null>(null);
-  const dragStartY = useRef<number | null>(null);
-  const dragLockedAxis = useRef<"x" | "y" | null>(null);
-
-  const wheelCooldownRef = useRef(0);
-
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const count = items.length;
-  const activeItem = items[activeIndex] ?? items[0];
-  const theme =
-    COLLECTION_THEMES[activeItem?.showcaseTheme ?? "SILVER_COIN"] ??
-    COLLECTION_THEMES.SILVER_COIN;
+  const drag = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    start: number;
+    stride: number;
+    axis: "x" | "y" | null;
+  } | null>(null);
+  const moved = useRef(false);
+  const wheel = useRef({ time: 0, total: 0, locked: false });
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-
-    const sync = () => setReducedMotion(mq.matches);
+    const sync = () => {
+      setReducedMotion(mq.matches);
+      if (mq.matches) setAutoplay(false);
+    };
+    sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  const transitionToIndex = useCallback(
-    (target: number) => {
-      if (count < 2) return;
+  const step = useCallback(
+    (delta: number) => {
+      if (count < 2 || drag.current) return;
+      setAutoplay(false);
       setLive3DOnStage(false);
-      setActiveIndex(((target % count) + count) % count);
+      setPosition((n) => n + delta);
     },
     [count],
   );
 
-  const handleNext = useCallback(() => {
-    setAutoplay(false);
-    transitionToIndex(activeIndex + 1);
-  }, [activeIndex, transitionToIndex]);
-
-  const handlePrev = useCallback(() => {
-    setAutoplay(false);
-    transitionToIndex(activeIndex - 1);
-  }, [activeIndex, transitionToIndex]);
-
   useEffect(() => {
-    if (!autoplay || inspectOpen || reducedMotion || live3DOnStage) return;
-    const onVis = () => {
+    if (!autoplay || count < 2 || reducedMotion || inspectOpen || live3DOnStage)
+      return;
+    const stop = () => {
       if (document.hidden) setAutoplay(false);
     };
-    document.addEventListener("visibilitychange", onVis);
-    const id = setInterval(() => {
-      transitionToIndex(activeIndex + 1);
-    }, 8000);
+    document.addEventListener("visibilitychange", stop);
+    const id = window.setInterval(() => setPosition((n) => n + 1), 8000);
     return () => {
       clearInterval(id);
-      document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("visibilitychange", stop);
     };
-  }, [
-    autoplay,
-    inspectOpen,
-    reducedMotion,
-    live3DOnStage,
-    activeIndex,
-    transitionToIndex,
-  ]);
+  }, [autoplay, count, reducedMotion, inspectOpen, live3DOnStage]);
 
-  const handleWheel = (e: React.WheelEvent) => {
-    if (inspectOpen || live3DOnStage) return;
-    const absX = Math.abs(e.deltaX);
-    const absY = Math.abs(e.deltaY);
-    if (absX > absY * 1.45 && absX > 28) {
-      const now = Date.now();
-      if (now - wheelCooldownRef.current < 650) return;
-      wheelCooldownRef.current = now;
-      setAutoplay(false);
-      if (e.deltaX > 0) transitionToIndex(activeIndex + 1);
-      else transitionToIndex(activeIndex - 1);
-    }
-  };
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (live3DOnStage || inspectOpen) return;
-    const target = e.target as HTMLElement;
-    if (target.closest("button, a") && !target.closest("[data-photo]")) return;
-    (target.closest("[data-photo]") ?? e.currentTarget).setPointerCapture(
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary || e.button !== 0 || live3DOnStage || inspectOpen) return;
+    moved.current = false;
+    const target = e.target as Element;
+    if (count < 2 || target.closest("a,button:not([data-photo])")) return;
+    const stride =
+      e.currentTarget.querySelector<HTMLElement>("[data-stride]")
+        ?.offsetWidth || 320;
+    drag.current = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      start: e.timeStamp,
+      stride,
+      axis: null,
+    };
+    (target.closest("[data-photo]") || e.currentTarget).setPointerCapture(
       e.pointerId,
     );
-    dragged.current = false;
-    dragStartX.current = e.clientX;
-    dragStartY.current = e.clientY;
-    dragLockedAxis.current = null;
-    isDragging.current = true;
     setAutoplay(false);
   };
-
-  const onPointerMove = (e: React.PointerEvent) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.x,
+      dy = e.clientY - d.y;
+    if (!d.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 6) {
+      d.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      moved.current = true;
+    }
+    if (d.axis !== "x") return;
+    e.currentTarget.dataset.dragging = "true";
+    e.currentTarget.style.setProperty(
+      "--drag",
+      String(Math.max(-1, Math.min(1, dx / d.stride))),
+    );
+  };
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    delete e.currentTarget.dataset.dragging;
+    e.currentTarget.style.removeProperty("--drag");
+    if (e.type !== "pointerup" || d.axis !== "x") return;
+    const dx = e.clientX - d.x;
+    const speed = Math.abs(dx) / Math.max(1, e.timeStamp - d.start);
     if (
-      !isDragging.current ||
-      dragStartX.current === null ||
-      dragStartY.current === null
+      Math.abs(dx) > Math.min(75, d.stride * 0.22) ||
+      (Math.abs(dx) > 20 && speed > 0.42)
     )
-      return;
-    const dx = e.clientX - dragStartX.current;
-    const dy = e.clientY - dragStartY.current;
-    if (!dragLockedAxis.current && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
-      dragged.current = true;
-      dragLockedAxis.current = Math.abs(dx) >= Math.abs(dy) ? "x" : "y";
-    }
-    if (dragLockedAxis.current === "x") {
-      setDragOffsetPx(Math.max(-200, Math.min(200, dx * 0.72)));
-    }
+      step(dx < 0 ? 1 : -1);
   };
-
-  const endDrag = (event: React.PointerEvent) => {
-    if (!isDragging.current) return;
-    const offset = event.type === "pointercancel" ? 0 : dragOffsetPx;
-    isDragging.current = false;
-    setDragOffsetPx(0);
-    dragStartX.current = null;
-    dragStartY.current = null;
-    dragLockedAxis.current = null;
-
-    if (offset < -55) transitionToIndex(activeIndex + 1);
-    else if (offset > 55) transitionToIndex(activeIndex - 1);
-  };
-
   const openInspectionMorph = () => {
     setAutoplay(false);
     setLive3DOnStage(false);
-    const rect = panelRef.current?.getBoundingClientRect() ?? null;
-    setMorphOriginRect(rect);
+    setMorphOriginRect(panelRef.current?.getBoundingClientRect() ?? null);
     setInspectOpen(true);
   };
-
   if (!activeItem) return null;
-
-  const available = activeItem.status === "AVAILABLE" && activeItem.stock > 0;
-  const photo = [activeItem.showcaseCutoutUrl, activeItem.images[0]?.url].find(
-    (url) => url && !failedImages.includes(url),
-  );
+  const theme =
+    COLLECTION_THEMES[activeItem.showcaseTheme] ??
+    COLLECTION_THEMES.SILVER_COIN;
   const number = (n: number) => String(n).padStart(2, "0");
-
+  const offsets = count === 1 ? [0] : [-3, -2, -1, 0, 1, 2, 3];
   return (
     <section
+      className="cabinet"
       aria-label="วัตถุสะสมแนะนำ"
+      aria-roledescription="สไลด์"
       style={getThemeCssVars(activeItem.showcaseTheme)}
-      onWheel={handleWheel}
-      onKeyDown={(event) => {
-        if (inspectOpen || live3DOnStage) return;
-        if (event.key === "ArrowRight") handleNext();
-        else if (event.key === "ArrowLeft") handlePrev();
+      onKeyDown={(e) => {
+        if (inspectOpen || live3DOnStage || e.altKey || e.ctrlKey || e.metaKey)
+          return;
+        if (e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowLeft") step(-1);
         else return;
-        event.preventDefault();
+        e.preventDefault();
       }}
-      className="border-b border-border"
     >
-      <div className="grid lg:grid-cols-[53%_47%]">
-        <div
-          ref={panelRef}
-          className="relative select-none overflow-hidden flex flex-col justify-between px-5 sm:px-10 py-4 sm:py-7 transition-colors duration-500"
-          style={{
-            backgroundColor: theme.panel,
-            color: theme.text,
-            touchAction: live3DOnStage ? "auto" : "pan-y pinch-zoom",
-          }}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-        >
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-ui-en text-xs tracking-widest">
-              {activeItem.catalogCode}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setAutoplay(false);
-                setLive3DOnStage(!live3DOnStage);
-              }}
-              className="inline-flex items-center gap-2 text-sm border-b border-current/50 h-10 cursor-pointer"
-            >
-              {live3DOnStage ? (
-                <>
-                  <ImageIcon size={16} /> ภาพถ่าย
-                </>
-              ) : (
-                <>
-                  <Box size={16} /> ดูแบบ 3D
-                </>
-              )}
-            </button>
+      <div className="cabinet-heading">
+        <span className="seal-mark" />
+        <span>คัดจากหอสะสม</span>
+        <span className="cabinet-line" />
+        <span className="font-editorial italic">Rattanakal Archive</span>
+      </div>
+      <div
+        className="cabinet-stage"
+        data-live={live3DOnStage}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        onWheel={(e) => {
+          if (
+            live3DOnStage ||
+            e.ctrlKey ||
+            Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.25
+          )
+            return;
+          const w = wheel.current;
+          if (e.timeStamp - w.time > 170) {
+            w.total = 0;
+            w.locked = false;
+          }
+          w.time = e.timeStamp;
+          w.total += e.deltaX * (e.deltaMode === 1 ? 16 : 1);
+          if (!w.locked && Math.abs(w.total) > 38) {
+            w.locked = true;
+            step(Math.sign(w.total));
+          }
+        }}
+      >
+        <span data-stride aria-hidden="true" />
+        <div ref={panelRef} className="cabinet-panel">
+          <div className="cabinet-top">
+            <div>
+              <p
+                className="font-ui-en text-xs tracking-wider"
+                style={{ color: theme.accent }}
+              >
+                {activeItem.catalogCode}
+              </p>
+              <p className="text-xs mt-1">
+                {activeItem.country}
+                {activeItem.yearBE ? ` · พ.ศ. ${activeItem.yearBE}` : ""}
+              </p>
+            </div>
+            {(activeItem.modelGlbUrl || activeItem.textureFrontUrl) && (
+              <button
+                type="button"
+                className="cabinet-view"
+                aria-pressed={live3DOnStage}
+                onClick={() => {
+                  setAutoplay(false);
+                  setLive3DOnStage((v) => !v);
+                }}
+              >
+                {live3DOnStage ? (
+                  <>
+                    <ImageIcon size={15} />
+                    ภาพถ่าย
+                  </>
+                ) : (
+                  <>
+                    <Box size={15} />
+                    ดูแบบ 3D
+                  </>
+                )}
+              </button>
+            )}
           </div>
-          <div
-            key={activeItem.id}
-
-            className="specimen-print relative h-[clamp(215px,59vw,355px)] lg:h-[clamp(370px,33vw,550px)] my-3 lg:my-8"
-            style={{ transform: `translateX(${dragOffsetPx}px)` }}
-          >
-            {live3DOnStage ? (
+          <div className="cabinet-window">
+            {live3DOnStage && (
               <MuseumSpecimenViewer
                 artifactType={activeItem.artifactType3D}
                 textureFrontUrl={activeItem.textureFrontUrl}
@@ -254,132 +254,148 @@ export function HeritageShowcase({ items }: { items: ShowcaseProduct[] }) {
                 allowZoom={false}
                 heightClass="h-full"
               />
-            ) : photo ? (
-              <button
-                data-photo
-                type="button"
-                className="block w-full h-full cursor-zoom-in px-2"
-                aria-label="ขยายภาพและดูรายละเอียด"
-                onClick={(e) => {
-                  if (!dragged.current || e.detail === 0) openInspectionMorph();
-                }}
-              >
-                <img
-                  src={photo}
-                  alt={activeItem.nameTh}
-                  draggable={false}
-                  fetchPriority="high"
-                  onError={() => setFailedImages((prev) => [...prev, photo])}
-                  className="block w-full h-full object-contain drop-shadow-[0_16px_16px_rgba(0,0,0,0.32)]"
-                  style={{
-                    transform: `translateY(${activeItem.showcaseOffsetY || 0}px) scale(${Math.min(1.1, Math.max(0.85, activeItem.showcaseScale || 1))})`,
-                  }}
-                />
-              </button>
-            ) : (
-              <p className="grid place-items-center h-full">ยังไม่มีภาพถ่าย</p>
             )}
           </div>
-          {count > 1 && (
-            <div className="flex items-center gap-2 sm:gap-4">
-              <button
-                className="specimen-control"
-                aria-label="รายการก่อนหน้า"
-                onClick={handlePrev}
+          <div className="cabinet-caption">
+            <div
+              aria-live={autoplay ? "off" : "polite"}
+              aria-atomic="true"
+              className="cabinet-description"
+            >
+              <h2
+                key={activeItem.id}
+                className="cabinet-copy font-heritage-th font-medium"
+                title={activeItem.nameTh}
               >
-                <ChevronLeft size={21} />
-              </button>
-              <span className="font-ui-en text-xs">
-                {number(activeIndex + 1)} / {number(count)}
-              </span>
-              <div className="flex flex-1">
-                {items.map((item, index) => (
-                  <button
-                    key={item.id}
-                    aria-label={item.nameTh}
-                    aria-current={index === activeIndex}
-                    onClick={() => {
-                      setAutoplay(false);
-                      transitionToIndex(index);
-                    }}
-                    className="flex-1 h-11 flex items-center cursor-pointer"
-                  >
-                    <span
-                      className={
-                        index === activeIndex
-                          ? "w-full h-[2px] bg-current"
-                          : "w-full h-px bg-current/30"
-                      }
-                    />
-                  </button>
-                ))}
+                {activeItem.nameTh}
+              </h2>
+              <div className="flex justify-between items-center gap-2 mt-2">
+                <span className="text-xs" style={{ color: theme.muted }}>
+                  {activeItem.stock < 1 && activeItem.status === "AVAILABLE"
+                    ? "สินค้าหมด"
+                    : PRODUCT_STATUS_LABELS[activeItem.status]}
+                </span>
+                <strong className="font-editorial text-2xl font-medium">
+                  {formatThb(activeItem.priceThb)}
+                </strong>
               </div>
-              {!reducedMotion && !live3DOnStage && (
-                <button
-                  className="specimen-control"
-                  aria-label={autoplay ? "หยุดเลื่อน" : "เลื่อนอัตโนมัติ"}
-                  onClick={() => setAutoplay(!autoplay)}
-                >
-                  {autoplay ? <Pause size={16} /> : <Play size={16} />}
-                </button>
-              )}
-              <button
-                className="specimen-control"
-                aria-label="รายการถัดไป"
-                onClick={handleNext}
-              >
-                <ChevronRight size={21} />
-              </button>
             </div>
-          )}
-        </div>
-        <div className="self-center px-5 sm:px-12 lg:px-[5vw] py-7 sm:py-12 min-w-0">
-          <div className="max-w-xl mx-auto lg:mx-0" aria-live="polite">
-            <div className="flex items-center gap-3 text-seal text-sm font-medium">
-              <span className="w-8 h-px bg-seal" />
-              {activeItem.showcaseHeadlineTh}
-              {activeItem.showcaseSubwordTh}
-              <span className="font-editorial italic hidden sm:inline">
-                {activeItem.showcaseHeadlineEn} {activeItem.showcaseSubwordEn}
-              </span>
-            </div>
-            <h1 className="font-heritage-th font-medium text-[clamp(1.7rem,3vw,3.45rem)] leading-[1.36] mt-4 [overflow-wrap:anywhere]">
-              {activeItem.nameTh.split(" ").map((word, index) => (
-                <React.Fragment key={index}>
-                  {index > 0 && " "}
-                  <span className="inline-block max-w-full">{word}</span>
-                </React.Fragment>
-              ))}
-            </h1>
-            <p className="text-secondary mt-3 text-sm sm:text-base">
-              {activeItem.country}
-              {activeItem.yearBE && ` · พ.ศ. ${activeItem.yearBE}`}
-              {activeItem.yearCE && ` / ค.ศ. ${activeItem.yearCE}`}
-            </p>
-            <p className="hidden sm:block text-secondary leading-relaxed mt-6 max-w-lg">
-              {activeItem.conditionNote}
-            </p>
-            <div className="border-t border-border mt-6 sm:mt-9 pt-4 flex items-center justify-between gap-3">
-              <strong className="font-editorial text-3xl font-semibold">
-                {formatThb(activeItem.priceThb)}
-              </strong>
-              <span className="text-sm text-muted">
-                {!available && activeItem.status === "AVAILABLE"
-                  ? "สินค้าหมด"
-                  : PRODUCT_STATUS_LABELS[activeItem.status]}
-              </span>
-            </div>
-            <div className="flex flex-wrap gap-3 mt-5">
-              <button
-                className="btn-brass flex-auto px-3"
-                onClick={openInspectionMorph}
-              >
+            <div className="cabinet-actions">
+              <button type="button" onClick={openInspectionMorph}>
                 ดูรายละเอียด
               </button>
-              <ShopContact compact/>
+              <ShopContact compact />
             </div>
           </div>
         </div>
+        <div className="cabinet-rail">
+          {offsets.map((offset) => {
+            const slot = position + offset;
+            const item = items[indexAt(slot)];
+            const photo = [item.showcaseCutoutUrl, item.images[0]?.url].find(
+              (url) => url && !failedImages.includes(url),
+            );
+            const center = offset === 0;
+            if (center && live3DOnStage) return null;
+            return (
+              <button
+                type="button"
+                key={slot}
+                data-photo
+                data-offset={offset}
+                className="cabinet-object"
+                tabIndex={center ? 0 : -1}
+                aria-hidden={!center}
+                aria-label={center ? "ขยายภาพและดูรายละเอียด" : item.nameTh}
+                style={{ "--slot": offset } as React.CSSProperties}
+                onClick={(e) => {
+                  if (e.detail && moved.current && !live3DOnStage) return;
+                  if (center) openInspectionMorph();
+                  else step(offset);
+                }}
+              >
+                {photo ? (
+                  <img
+                    src={photo}
+                    alt={item.nameTh}
+                    draggable={false}
+                    fetchPriority={center ? "high" : "auto"}
+                    onError={() =>
+                      setFailedImages((prev) =>
+                        prev.includes(photo) ? prev : [...prev, photo],
+                      )
+                    }
+                    style={{
+                      transform: `translateY(${Math.max(-20, Math.min(20, item.showcaseOffsetY || 0))}px) scale(${Math.min(1.08, Math.max(0.85, item.showcaseScale || 1))})`,
+                    }}
+                  />
+                ) : (
+                  <span>{center ? "ยังไม่มีภาพถ่าย" : item.catalogCode}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="cabinet-footer">
+        <div key={activeItem.id} className="cabinet-copy">
+          <p className="font-editorial text-seal italic">
+            {activeItem.showcaseHeadlineEn} — {activeItem.showcaseSubwordEn}
+          </p>
+          <h1 className="font-heritage-th">
+            {activeItem.showcaseHeadlineTh}
+            <em> {activeItem.showcaseSubwordTh}</em>
+          </h1>
+        </div>
+        {count > 1 && (
+          <div className="cabinet-controls">
+            <span className="font-ui-en text-sm">
+              {number(activeIndex + 1)}{" "}
+              <span className="text-muted">/ {number(count)}</span>
+            </span>
+            <div className="flex flex-1">
+              {items.map((item, i) => (
+                <button
+                  key={item.id}
+                  className="cabinet-tick"
+                  aria-current={activeIndex === i}
+                  aria-label={item.nameTh}
+                  onClick={() => {
+                    const delta = i - activeIndex;
+                    step(
+                      Math.abs(delta) > count / 2
+                        ? delta - Math.sign(delta) * count
+                        : delta,
+                    );
+                  }}
+                />
+              ))}
+            </div>
+            {!reducedMotion && !live3DOnStage && (
+              <button
+                className="specimen-control"
+                aria-label={autoplay ? "หยุดเลื่อน" : "เลื่อนอัตโนมัติ"}
+                onClick={() => setAutoplay((v) => !v)}
+              >
+                {autoplay ? <Pause size={15} /> : <Play size={15} />}
+              </button>
+            )}
+            <button
+              className="specimen-control"
+              aria-label="รายการก่อนหน้า"
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft size={20} />
+            </button>
+            <button
+              className="specimen-control"
+              aria-label="รายการถัดไป"
+              onClick={() => step(1)}
+            >
+              <ChevronRight size={20} />
+            </button>
+          </div>
+        )}
       </div>
       {inspectOpen && (
         <ProductInspectionMorph

@@ -1,3 +1,4 @@
+import { b2Settings } from "./deployment.mjs";
 import {
   S3Client,
   GetObjectCommand,
@@ -18,14 +19,11 @@ function storage() {
     process.env.NODE_ENV !== "production"
   )
     return null;
-  const region = B2_ENDPOINT?.match(
-    /^https:\/\/s3\.([a-z0-9-]+)\.backblazeb2\.com\/?$/,
-  )?.[1];
-  if (!region || !B2_BUCKET || !B2_KEY_ID || !B2_APPLICATION_KEY)
+  const b2 = b2Settings(B2_ENDPOINT);
+  if (!b2 || !B2_BUCKET || !B2_KEY_ID || !B2_APPLICATION_KEY)
     throw new Error("Incomplete B2 settings");
   client ??= new S3Client({
-    endpoint: B2_ENDPOINT,
-    region,
+    ...b2,
     forcePathStyle: true,
     credentials: {
       accessKeyId: B2_KEY_ID,
