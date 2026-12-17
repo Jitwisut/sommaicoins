@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/NavigationLink";
 import { ArrowUpRight } from "lucide-react";
 import { ProductStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Anuphan, Taviraj, Bodoni_Moda, DM_Mono } from "next/font/google";
 import "./globals.css";
+import "./archive.css";
 import { ContactProvider } from "@/components/ShopContact";
 import { StoreProvider } from "@/components/providers/StoreProvider";
 import { SiteHeader } from "@/components/layout/SiteHeader";

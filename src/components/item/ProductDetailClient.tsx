@@ -1,8 +1,9 @@
 "use client";
 import { ShopContact } from "@/components/ShopContact";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import { Progress } from "../Progress";
+import React, { useState, useRef } from "react";
+import Link from "@/components/NavigationLink";
 import {
   ZoomIn,
   ZoomOut,
@@ -13,9 +14,16 @@ import {
   X,
   Maximize2,
 } from "lucide-react";
-import type { ArtifactType3D, ConditionGrade, ProductStatus } from "@prisma/client";
+import type {
+  ArtifactType3D,
+  ConditionGrade,
+  ProductStatus,
+} from "@prisma/client";
 import { MuseumSpecimenViewer } from "@/components/three/MuseumSpecimenViewer";
-import { ProductCard, type ProductCardData } from "@/components/catalog/ProductCard";
+import {
+  ProductCard,
+  type ProductCardData,
+} from "@/components/catalog/ProductCard";
 import {
   formatThb,
   formatThaiDate,
@@ -91,10 +99,23 @@ export function ProductDetailClient({
   const [selectedImgIdx, setSelectedImgIdx] = useState(0);
   const [zoomLevel, setZoomLevel] = useState<1 | 2.2 | 3.5>(1);
   const [panOrigin, setPanOrigin] = useState({ x: 50, y: 50 });
-  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const lightbox = useRef<HTMLDialogElement>(null);
+  const [loaded, setLoaded] = useState("");
+  const [broken, setBroken] = useState("");
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+
+  function selectImage(index: number) {
+    setSelectedImgIdx((index + product.images.length) % product.images.length);
+    setZoomLevel(1);
+    setPanOrigin({ x: 50, y: 50 });
+  }
 
   const activeImg = product.images[selectedImgIdx] ?? product.images[0];
-  const frontImg = product.images.find((i) => i.role === "front") ?? product.images[0];
+  const source =
+    zoomLevel > 1 ? activeImg?.highResUrl || activeImg?.url : activeImg?.url;
+  const frontImg =
+    product.images.find((i) => i.role === "front") ?? product.images[0];
   const backImg = product.images.find((i) => i.role === "back");
 
   const isAvailable = product.status === "AVAILABLE" && product.stock > 0;
@@ -108,8 +129,14 @@ export function ProductDetailClient({
   const handlePointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (zoomLevel === 1) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+    const x = Math.max(
+      0,
+      Math.min(100, ((e.clientX - rect.left) / rect.width) * 100),
+    );
+    const y = Math.max(
+      0,
+      Math.min(100, ((e.clientY - rect.top) / rect.height) * 100),
+    );
     setPanOrigin({ x, y });
   };
 
@@ -125,9 +152,12 @@ export function ProductDetailClient({
   };
 
   return (
-    <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-8 lg:py-12">
+    <div className="archive-page dossier">
       {/* Archival Breadcrumb */}
-      <nav aria-label="เส้นทางหน้าเว็บ" className="text-sm text-secondary mb-6 flex flex-wrap items-center gap-2">
+      <nav
+        aria-label="เส้นทางหน้าเว็บ"
+        className="text-sm text-secondary mb-6 flex flex-wrap items-center gap-2"
+      >
         <Link href="/" className="hover:text-charcoal">
           หน้าแรก
         </Link>
@@ -136,7 +166,10 @@ export function ProductDetailClient({
           คอลเลกชัน
         </Link>
         <span className="text-border-strong">/</span>
-        <Link href={`/category/${product.category.slug}`} className="hover:text-charcoal">
+        <Link
+          href={`/category/${product.category.slug}`}
+          className="hover:text-charcoal"
+        >
           {product.category.nameTh}
         </Link>
         <span className="text-border-strong">/</span>
@@ -144,14 +177,15 @@ export function ProductDetailClient({
       </nav>
 
       {/* Main Split Inspection Gallery + Archival Acquisition Column */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      <div className="dossier-grid">
         {/* Left: Optical Inspection & 3D Specimen Viewer (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="gallery">
           {/* View Mode Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="gallery-tools">
             <div className="inline-flex border border-border rounded-[4px] bg-surface p-1">
               <button
                 type="button"
+                aria-pressed={viewMode === "photo"}
                 onClick={() => setViewMode("photo")}
                 className={`min-h-[38px] px-4 rounded-[3px] text-sm font-medium inline-flex items-center gap-2 cursor-pointer transition-colors ${
                   viewMode === "photo"
@@ -160,11 +194,12 @@ export function ProductDetailClient({
                 }`}
               >
                 <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                ภาพถ่ายความละเอียดสูง ({product.images.length} มุม)
+                ภาพถ่าย
               </button>
               {has3D && (
                 <button
                   type="button"
+                  aria-pressed={viewMode === "3d"}
                   onClick={() => setViewMode("3d")}
                   className={`min-h-[38px] px-4 rounded-[3px] text-sm font-medium inline-flex items-center gap-2 cursor-pointer transition-colors ${
                     viewMode === "3d"
@@ -173,7 +208,7 @@ export function ProductDetailClient({
                   }`}
                 >
                   <Box className="w-4 h-4" aria-hidden="true" />
-                  มุมมอง 3 มิติแบบโต้ตอบ
+                  ดู 3D
                 </button>
               )}
             </div>
@@ -182,24 +217,31 @@ export function ProductDetailClient({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  aria-label={`เปลี่ยนกำลังขยาย ปัจจุบัน ${zoomLevel} เท่า`}
                   onClick={cycleZoom}
                   className="min-h-[38px] px-3.5 bg-surface border border-border hover:border-charcoal rounded-[4px] text-xs font-medium text-charcoal inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   {zoomLevel === 1 ? (
-                    <ZoomIn className="w-4 h-4 text-brass-dark" aria-hidden="true" />
+                    <ZoomIn
+                      className="w-4 h-4 text-brass-dark"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <ZoomOut className="w-4 h-4 text-brass-dark" aria-hidden="true" />
+                    <ZoomOut
+                      className="w-4 h-4 text-brass-dark"
+                      aria-hidden="true"
+                    />
                   )}
-                  กำลังขยาย {zoomLevel}×
+                  {zoomLevel}×
                 </button>
                 <button
                   type="button"
-                  onClick={() => setLightboxOpen(true)}
+                  onClick={() => lightbox.current?.showModal()}
                   aria-label="เปิดภาพเต็มหน้าจอ"
                   className="min-h-[38px] px-3 bg-surface border border-border hover:border-charcoal rounded-[4px] text-xs font-medium text-charcoal inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Maximize2 className="w-4 h-4" aria-hidden="true" />
-                  เต็มจอ
+                  <span className="hidden sm:inline">เต็มจอ</span>
                 </button>
               </div>
             )}
@@ -226,13 +268,46 @@ export function ProductDetailClient({
               {/* Zoomable High-Res Inspection Frame */}
               <div
                 data-pdp-main-visual
-                onClick={cycleZoom}
-                onMouseMove={handlePointerMove}
+                onClick={() => {
+                  if (!swiped.current && activeImg) cycleZoom();
+                }}
+                onPointerDown={(e) => {
+                  swiped.current = false;
+                  start.current = { x: e.clientX, y: e.clientY };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  if (zoomLevel > 1) handlePointerMove(e);
+                  if (
+                    start.current &&
+                    Math.hypot(
+                      e.clientX - start.current.x,
+                      e.clientY - start.current.y,
+                    ) > 8
+                  )
+                    swiped.current = true;
+                }}
+                onPointerCancel={() => {
+                  start.current = null;
+                }}
+                onPointerUp={(e) => {
+                  if (!start.current) return;
+                  const dx = e.clientX - start.current.x;
+                  if (
+                    zoomLevel === 1 &&
+                    Math.abs(dx) > 45 &&
+                    Math.abs(dx) > Math.abs(e.clientY - start.current.y) &&
+                    product.images.length > 1
+                  )
+                    selectImage(selectedImgIdx - Math.sign(dx));
+                  start.current = null;
+                }}
                 onMouseLeave={() => {
                   if (zoomLevel > 1) setPanOrigin({ x: 50, y: 50 });
                 }}
                 role="button"
-                tabIndex={0}
+                aria-disabled={!activeImg}
+                tabIndex={activeImg ? 0 : -1}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
@@ -240,13 +315,25 @@ export function ProductDetailClient({
                   }
                 }}
                 aria-label="คลิกเพื่อขยายหรือย่อภาพตรวจสอบรายละเอียดพื้นผิวและตัวอักษร"
-                className={`relative aspect-[4/3] bg-beige border border-border rounded-[4px] overflow-hidden select-none ${
-                  zoomLevel === 1 ? "cursor-zoom-in" : "cursor-zoom-out"
+                className={`plate-view relative aspect-[4/3] overflow-hidden select-none ${
+                  zoomLevel === 1
+                    ? "cursor-zoom-in touch-pan-y"
+                    : "cursor-zoom-out touch-none"
                 }`}
               >
                 {activeImg && (
                   <img
-                    src={zoomLevel > 1 ? activeImg.highResUrl : activeImg.url}
+                    src={source}
+                    draggable={false}
+                    key={source}
+                    onLoad={() => {
+                      setLoaded(source);
+                      setBroken("");
+                    }}
+                    onError={() => {
+                      setBroken(source);
+                      setLoaded("");
+                    }}
                     alt={activeImg.altTh}
                     style={{
                       transform: `scale(${zoomLevel})`,
@@ -255,25 +342,38 @@ export function ProductDetailClient({
                     className="w-full h-full object-contain transition-transform duration-150"
                   />
                 )}
-                <div className="pointer-events-none absolute bottom-3 left-3 bg-ivory border border-border px-3 py-1 rounded-[3px] text-xs text-secondary">
-                  {zoomLevel === 1
-                    ? "คลิกบนภาพเพื่อขยายตรวจสอบพื้นผิว ลวดลาย และหมายเลข (สูงสุด 3.5×)"
-                    : `กำลังขยาย ${zoomLevel}× — เลื่อนเคอร์เซอร์เพื่อตรวจสอบรายละเอียด คลิกอีกครั้งเพื่อเปลี่ยนระดับ`}
-                </div>
+                {!activeImg || broken === source ? (
+                  <span className="image-message" role="alert">
+                    ไม่มีภาพที่แสดงได้
+                  </span>
+                ) : (
+                  loaded !== source && (
+                    <span className="image-message">
+                      <Progress>กำลังโหลดภาพ…</Progress>
+                    </span>
+                  )
+                )}
               </div>
-
-              {/* All Angles Thumbnail Strip */}
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+              <div className="plate-caption" aria-live="polite">
+                <span>
+                  {activeImg &&
+                    `${selectedImgIdx + 1} / ${product.images.length} · ${roleLabel(activeImg.role, selectedImgIdx)}`}
+                </span>
+                <span>
+                  {zoomLevel === 1
+                    ? "แตะภาพเพื่อขยาย"
+                    : `${zoomLevel}× · เลื่อนดูรายละเอียด`}
+                </span>
+              </div>
+              <div className="angle-strip">
                 {product.images.map((img, idx) => {
                   const selected = idx === selectedImgIdx;
                   return (
                     <button
                       key={img.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedImgIdx(idx);
-                        setZoomLevel(1);
-                      }}
+                      aria-pressed={selected}
+                      onClick={() => selectImage(idx)}
                       className={`group text-left bg-surface border rounded-[4px] overflow-hidden cursor-pointer transition-colors ${
                         selected
                           ? "border-charcoal ring-1 ring-charcoal"
@@ -296,113 +396,118 @@ export function ProductDetailClient({
               </div>
             </div>
           )}
+        </div>
+        {/* Historical Provenance & Narrative (Left Column Continuation on Desktop) */}
+        <div className="history-notes">
+          <section className="bg-surface border border-border rounded-[4px] p-6 sm:p-8 space-y-3">
+            <p className="archival-label text-xs font-semibold text-brass-dark">
+              History
+            </p>
+            <h2 className="text-xl font-semibold text-charcoal">
+              ประวัติความเป็นมา
+            </h2>
+            <p className="text-base text-secondary leading-relaxed whitespace-pre-line">
+              {product.history}
+            </p>
+          </section>
 
-          {/* Historical Provenance & Narrative (Left Column Continuation on Desktop) */}
-          <div className="pt-6 space-y-6">
-            <section className="bg-surface border border-border rounded-[4px] p-6 sm:p-8 space-y-3">
+          <section className="bg-surface border border-border rounded-[4px] p-6 sm:p-8 space-y-5">
+            <div>
               <p className="archival-label text-xs font-semibold text-brass-dark">
-                Historical Context • ประวัติความเป็นมา
+                Provenance
               </p>
-              <h2 className="text-xl font-semibold text-charcoal">
-                บันทึกประวัติศาสตร์ของวัตถุชิ้นนี้
+              <h2 className="text-xl font-semibold text-charcoal mt-1">
+                แหล่งที่มาและใบรับรอง
               </h2>
-              <p className="text-base text-secondary leading-relaxed whitespace-pre-line">
-                {product.history}
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-charcoal">
+                บันทึกแหล่งที่มา
+              </h3>
+              <p className="text-sm sm:text-base text-secondary leading-relaxed">
+                {product.provenanceNote}
               </p>
-            </section>
+            </div>
 
-            <section className="bg-surface border border-border rounded-[4px] p-6 sm:p-8 space-y-5">
-              <div>
-                <p className="archival-label text-xs font-semibold text-brass-dark">
-                  Provenance & Certification • แหล่งที่มาและหลักฐานใบรับรอง
-                </p>
-                <h2 className="text-xl font-semibold text-charcoal mt-1">
-                  ข้อมูลแหล่งที่มาและสถานะใบรับรองตามข้อเท็จจริง
-                </h2>
+            <div className="border-t border-border pt-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-charcoal">
+                  สถานะใบรับรอง
+                </h3>
+                <span className="text-xs font-semibold px-2.5 py-1 bg-beige border border-border rounded-[3px] text-charcoal">
+                  {AUTHENTICITY_LABELS[product.authenticityStatus] ||
+                    product.authenticityStatus}
+                </span>
               </div>
 
-              <div className="space-y-2">
-                <h3 className="text-sm font-semibold text-charcoal">บันทึกแหล่งที่มา</h3>
-                <p className="text-sm sm:text-base text-secondary leading-relaxed">
-                  {product.provenanceNote}
-                </p>
-              </div>
-
-              <div className="border-t border-border pt-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-charcoal">สถานะใบรับรอง</h3>
-                  <span className="text-xs font-semibold px-2.5 py-1 bg-beige border border-border rounded-[3px] text-charcoal">
-                    {AUTHENTICITY_LABELS[product.authenticityStatus] ||
-                      product.authenticityStatus}
-                  </span>
-                </div>
-
-                {product.certificates.length > 0 ? (
-                  <div className="space-y-3">
-                    {product.certificates.map((cert) => (
-                      <div
-                        key={cert.id}
-                        className="bg-ivory border border-olive/40 p-4 rounded-[4px] space-y-1.5 text-sm"
-                      >
-                        <div className="flex items-center gap-2 font-semibold text-olive">
-                          <FileCheck2 className="w-4 h-4 text-brass-dark" />
-                          <span>{cert.issuerName}</span>
-                        </div>
-                        <p className="text-charcoal">
-                          เลขที่ใบรับรอง: <strong>{cert.certificateNo}</strong> • ผลตรวจ:{" "}
-                          <strong>{cert.gradeOrVerdict}</strong>
-                        </p>
-                        {cert.issuedDate && (
-                          <p className="text-xs text-muted">
-                            วันที่ออกเอกสาร: {formatThaiDate(cert.issuedDate)}
-                          </p>
-                        )}
-                        {cert.notes && (
-                          <p className="text-xs text-secondary">{cert.notes}</p>
-                        )}
-                        <div className="flex gap-4 pt-1">
-                          {cert.documentUrl && (
-                            <a
-                              href={cert.documentUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-semibold text-charcoal underline decoration-brass"
-                            >
-                              เปิดดูเอกสารใบรับรอง
-                            </a>
-                          )}
-                          {cert.verificationUrl && (
-                            <a
-                              href={cert.verificationUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-semibold text-charcoal underline decoration-brass"
-                            >
-                              ตรวจสอบบนเว็บไซต์สถาบัน
-                            </a>
-                          )}
-                        </div>
+              {product.certificates.length > 0 ? (
+                <div className="space-y-3">
+                  {product.certificates.map((cert) => (
+                    <div
+                      key={cert.id}
+                      className="bg-ivory border border-olive/40 p-4 rounded-[4px] space-y-1.5 text-sm"
+                    >
+                      <div className="flex items-center gap-2 font-semibold text-olive">
+                        <FileCheck2 className="w-4 h-4 text-brass-dark" />
+                        <span>{cert.issuerName}</span>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-sm text-secondary bg-beige/70 border border-border p-4 rounded-[4px]">
-                    รายการนี้ยังไม่มีเอกสารใบรับรองจากสถาบันภายนอกแนบ หอสะสมแสดงสถานะตามข้อเท็จจริง
-                    ผู้ซื้อสามารถตรวจสอบภาพถ่ายขยายความละเอียดสูงทุกมุม หรือติดต่อนัดตรวจสภาพจริงก่อนการรับมอบได้
-                  </p>
-                )}
-              </div>
-            </section>
-          </div>
+                      <p className="text-charcoal">
+                        เลขที่ใบรับรอง: <strong>{cert.certificateNo}</strong> •
+                        ผลตรวจ: <strong>{cert.gradeOrVerdict}</strong>
+                      </p>
+                      {cert.issuedDate && (
+                        <p className="text-xs text-muted">
+                          วันที่ออกเอกสาร: {formatThaiDate(cert.issuedDate)}
+                        </p>
+                      )}
+                      {cert.notes && (
+                        <p className="text-xs text-secondary">{cert.notes}</p>
+                      )}
+                      <div className="flex gap-4 pt-1">
+                        {cert.documentUrl && (
+                          <a
+                            href={cert.documentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-charcoal underline decoration-brass"
+                          >
+                            เปิดดูเอกสารใบรับรอง
+                          </a>
+                        )}
+                        {cert.verificationUrl && (
+                          <a
+                            href={cert.verificationUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs font-semibold text-charcoal underline decoration-brass"
+                          >
+                            ตรวจสอบบนเว็บไซต์สถาบัน
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-secondary bg-beige/70 border border-border p-4 rounded-[4px]">
+                  รายการนี้ยังไม่มีเอกสารใบรับรองจากสถาบันภายนอกแนบ
+                  หอสะสมแสดงสถานะตามข้อเท็จจริง
+                  ผู้ซื้อสามารถตรวจสอบภาพถ่ายขยายความละเอียดสูงทุกมุม
+                  หรือติดต่อนัดตรวจสภาพจริงก่อนการรับมอบได้
+                </p>
+              )}
+            </div>
+          </section>
         </div>
 
         {/* Right: Archival Dossier, Pricing & Purchase Actions (5 cols) */}
-        <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-[128px]">
-          <div className="bg-surface border border-border rounded-[4px] p-6 sm:p-8 space-y-6">
+        <div className="specimen-info">
+          <div className="space-y-5">
             {/* Catalog Code & Status */}
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-border">
               <span className="archival-label text-xs font-semibold text-brass-dark">
-                LOT {product.catalogCode}
+                {product.catalogCode}
               </span>
               <span
                 className={`text-xs font-semibold px-2.5 py-1 rounded-[3px] border ${
@@ -429,9 +534,11 @@ export function ProductDetailClient({
             </div>
 
             {/* Price & 1-of-1 Stock Lock Notice */}
-            <div className="bg-beige border border-border rounded-[4px] p-5 space-y-2">
+            <div className="specimen-price">
               <div className="flex items-baseline justify-between gap-4">
-                <span className="text-sm font-medium text-secondary">ราคาสะสม</span>
+                <span className="text-sm font-medium text-secondary">
+                  ราคาสะสม
+                </span>
                 <span className="text-3xl font-semibold text-charcoal tabular-nums">
                   {formatThb(product.priceThb)}
                 </span>
@@ -441,14 +548,14 @@ export function ProductDetailClient({
                 <span className="font-semibold text-charcoal">
                   {isAvailable
                     ? product.stock === 1
-                      ? "1 ชิ้น (วัตถุสะสมเฉพาะชิ้น)"
+                      ? "1 ชิ้น"
                       : `${product.stock} ชิ้น`
                     : "0 ชิ้น (ไม่ว่างให้จอง)"}
                 </span>
               </div>
             </div>
 
-            <ShopContact code={product.catalogCode}/>
+            <ShopContact code={product.catalogCode} />
             {/* Archival Specifications Table */}
             <div className="pt-4 border-t border-border">
               <h2 className="text-sm font-semibold text-charcoal mb-3">
@@ -462,15 +569,26 @@ export function ProductDetailClient({
                   }${product.yearCE ? `ค.ศ. ${product.yearCE}` : ""}`}
                 />
                 <SpecRow label="ยุคสมัย" value={product.eraLabel} />
-                {product.edition && <SpecRow label="รุ่น / แบบ" value={product.edition} />}
-                {product.serialNumber && (
-                  <SpecRow label="หมายเลข / โค้ด" value={product.serialNumber} highlight />
+                {product.edition && (
+                  <SpecRow label="รุ่น / แบบ" value={product.edition} />
                 )}
-                <SpecRow label="โรงกษาปณ์ / ผู้ผลิต" value={product.makerOrMint} />
+                {product.serialNumber && (
+                  <SpecRow
+                    label="หมายเลข / โค้ด"
+                    value={product.serialNumber}
+                    highlight
+                  />
+                )}
+                <SpecRow
+                  label="โรงกษาปณ์ / ผู้ผลิต"
+                  value={product.makerOrMint}
+                />
                 <SpecRow label="ประเทศ" value={product.country} />
                 <SpecRow label="วัสดุ" value={product.material} />
                 <SpecRow label="ขนาด" value={product.dimensions} />
-                {product.weight && <SpecRow label="น้ำหนัก" value={product.weight} />}
+                {product.weight && (
+                  <SpecRow label="น้ำหนัก" value={product.weight} />
+                )}
                 <SpecRow
                   label="ระดับสภาพ"
                   value={CONDITION_LABELS[product.conditionGrade].th}
@@ -489,10 +607,14 @@ export function ProductDetailClient({
 
             {/* Safe Delivery Guarantee */}
             <div className="pt-4 border-t border-border flex items-start gap-3 text-xs text-secondary">
-              <ShieldCheck className="w-5 h-5 text-olive shrink-0 mt-0.5" aria-hidden="true" />
+              <ShieldCheck
+                className="w-5 h-5 text-olive shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <p className="leading-relaxed">
                 ส่งมอบพร้อมตลับ/ซองป้องกัน บรรจุภัณฑ์กันกระแทก ประกันภัยพัสดุ
-                และรับประกันความตรงตามภาพถ่ายจริง คืนได้ภายใน 14 วันตามเงื่อนไขหอสะสม
+                และรับประกันความตรงตามภาพถ่ายจริง คืนได้ภายใน 14
+                วันตามเงื่อนไขหอสะสม
               </p>
             </div>
           </div>
@@ -508,13 +630,13 @@ export function ProductDetailClient({
           <div className="flex items-end justify-between mb-8">
             <div>
               <p className="archival-label text-xs font-semibold text-brass-dark">
-                Related Archive • วัตถุสะสมที่เกี่ยวข้อง
+                Related Archive
               </p>
               <h2
                 id="related-heading"
                 className="text-2xl font-semibold text-charcoal mt-1"
               >
-                รายการอื่นในหมวดหมู่และยุคสมัยใกล้เคียง
+                วัตถุสะสมที่เกี่ยวข้อง
               </h2>
             </div>
             <Link
@@ -524,7 +646,7 @@ export function ProductDetailClient({
               ดูทั้งหมดในหมวดนี้
             </Link>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="lot-grid">
             {related.map((item) => (
               <ProductCard key={item.id} product={item} />
             ))}
@@ -533,12 +655,13 @@ export function ProductDetailClient({
       )}
 
       {/* Fullscreen High-Res Inspection Lightbox */}
-      {lightboxOpen && activeImg && (
-        <div
+      {activeImg && (
+        <dialog
+          ref={lightbox}
           role="dialog"
           aria-modal="true"
           aria-label="ภาพขยายความละเอียดสูงเต็มหน้าจอ"
-          className="fixed inset-0 z-50 bg-charcoal/95 flex flex-col p-4 sm:p-8"
+          className="inspection bg-charcoal p-4 sm:p-8"
         >
           <div className="flex items-center justify-between text-ivory pb-4 border-b border-[#3D3F3A]">
             <div>
@@ -547,7 +670,7 @@ export function ProductDetailClient({
             </div>
             <button
               type="button"
-              onClick={() => setLightboxOpen(false)}
+              onClick={() => lightbox.current?.close()}
               className="w-11 h-11 bg-ivory text-charcoal rounded-[4px] inline-flex items-center justify-center cursor-pointer"
               aria-label="ปิดหน้าต่างขยายภาพ"
             >
@@ -556,14 +679,14 @@ export function ProductDetailClient({
           </div>
           <div className="flex-1 flex items-center justify-center overflow-auto py-4">
             <img
-              src={activeImg.highResUrl}
+              loading="lazy"
+              src={activeImg.highResUrl || activeImg.url}
               alt={activeImg.altTh}
               className="max-h-full max-w-full object-contain rounded-[2px]"
             />
           </div>
-        </div>
+        </dialog>
       )}
-
     </div>
   );
 }
@@ -582,7 +705,9 @@ function SpecRow({
       <dt className="text-muted shrink-0">{label}</dt>
       <dd
         className={`text-right ${
-          highlight ? "font-semibold text-brass-dark" : "text-charcoal font-medium"
+          highlight
+            ? "font-semibold text-brass-dark"
+            : "text-charcoal font-medium"
         }`}
       >
         {value}

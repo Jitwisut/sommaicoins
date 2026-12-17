@@ -12,6 +12,7 @@ function LoginFormInner() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [opening, startTransition] = React.useTransition();
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,15 +32,17 @@ function LoginFormInner() {
       }
       await refreshSession();
       showToast(`ยินดีต้อนรับคุณ ${data.user.fullName}`);
-      router.replace("/admin");
-      router.refresh();
-    } finally {
+      startTransition(() => {
+        router.replace("/admin");
+        router.refresh();
+      });
+    } catch { setError("เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง"); } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto px-4 py-14 lg:py-20">
+    <div className="office-login max-w-md mx-auto px-4 py-14 lg:py-20">
       <div className="bg-surface border border-border rounded-[4px] p-7 sm:p-9 space-y-6">
         <div className="space-y-1.5 border-b border-border pb-5">
           <p className="archival-label text-xs font-semibold text-brass-dark">
@@ -93,8 +96,8 @@ function LoginFormInner() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="btn-primary w-full mt-2">
-            {loading ? "กำลังตรวจสอบ..." : "เข้าสู่ระบบ"}
+          <button type="submit" disabled={loading || opening} className="btn-primary w-full mt-2">
+            {opening ? "กำลังเปิดหลังบ้าน…" : loading ? "กำลังตรวจสอบ…" : "เข้าสู่ระบบ"}
           </button>
         </form>
 

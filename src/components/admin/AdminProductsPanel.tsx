@@ -3,7 +3,11 @@ import { uploadFileParts } from "@/lib/upload-client";
 
 import React, { useState, useEffect, useCallback } from "react";
 import { Plus, Upload, Trash2, Star, Sparkles } from "lucide-react";
-import type { ArtifactType3D, ConditionGrade, ProductStatus } from "@prisma/client";
+import type {
+  ArtifactType3D,
+  ConditionGrade,
+  ProductStatus,
+} from "@prisma/client";
 import { formatThb, PRODUCT_STATUS_LABELS } from "@/lib/format";
 import { useStore } from "@/components/providers/StoreProvider";
 
@@ -39,7 +43,11 @@ interface AdminProduct {
   authenticityStatus: string;
   category: { id: string; nameTh: string; slug: string };
   images: Array<{ id: string; url: string; role: string }>;
-  certificates: Array<{ id: string; issuerName: string; certificateNo: string }>;
+  certificates: Array<{
+    id: string;
+    issuerName: string;
+    certificateNo: string;
+  }>;
 }
 
 interface AdminCategory {
@@ -79,7 +87,9 @@ interface AdminArticle {
 
 export function AdminProductsPanel({
   activeTab,
+  run,
 }: {
+  run: (message: string, action: () => Promise<unknown>) => Promise<void>;
   activeTab: "products" | "categories" | "certificates" | "articles";
 }) {
   const { showToast } = useStore();
@@ -87,6 +97,7 @@ export function AdminProductsPanel({
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [certs, setCerts] = useState<AdminCert[]>([]);
   const [articles, setArticles] = useState<AdminArticle[]>([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
   // Add Product drawer state
@@ -151,8 +162,10 @@ export function AdminProductsPanel({
     content: "",
   });
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const [failed, setFailed] = useState(false);
+  const loadAll = useCallback(async (refresh = false) => {
+    if (!refresh) setLoading(true);
+    setFailed(false);
     try {
       const [pRes, cRes, certRes, aRes] = await Promise.all([
         fetch("/api/admin/products", { cache: "no-store" }),
@@ -160,22 +173,29 @@ export function AdminProductsPanel({
         fetch("/api/admin/certificates", { cache: "no-store" }),
         fetch("/api/admin/articles", { cache: "no-store" }),
       ]);
-      if (pRes.ok) {
+      if (![pRes, cRes, certRes, aRes].every((r) => r.ok)) throw new Error();
+      {
         const pd = await pRes.json();
         setProducts(pd.products || []);
         if (pd.products?.[0]) {
-          setCertForm((f) => (f.productId ? f : { ...f, productId: pd.products[0].id }));
+          setCertForm((f) =>
+            f.productId ? f : { ...f, productId: pd.products[0].id },
+          );
         }
       }
-      if (cRes.ok) {
+      {
         const cd = await cRes.json();
         setCategories(cd.categories || []);
         if (cd.categories?.[0]) {
-          setNewProd((f) => (f.categoryId ? f : { ...f, categoryId: cd.categories[0].id }));
+          setNewProd((f) =>
+            f.categoryId ? f : { ...f, categoryId: cd.categories[0].id },
+          );
         }
       }
-      if (certRes.ok) setCerts((await certRes.json()).certificates || []);
-      if (aRes.ok) setArticles((await aRes.json()).articles || []);
+      setCerts((await certRes.json()).certificates || []);
+      setArticles((await aRes.json()).articles || []);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -185,8 +205,11 @@ export function AdminProductsPanel({
     loadAll();
   }, [loadAll]);
 
-  const uploadFile = async (file: File, bucket: "products" | "models" | "certificates") => {
-    const {ok, data} = await uploadFileParts(file, bucket);
+  const uploadFile = async (
+    file: File,
+    bucket: "products" | "models" | "certificates",
+  ) => {
+    const { ok, data } = await uploadFileParts(file, bucket);
     if (!ok) {
       showToast(data.error || "อัปโหลดไฟล์ไม่สำเร็จ");
       return null;
@@ -194,7 +217,10 @@ export function AdminProductsPanel({
     return data.url as string;
   };
 
-  const quickPatchProduct = async (id: string, body: Record<string, unknown>) => {
+  const quickPatchProduct = async (
+    id: string,
+    body: Record<string, unknown>,
+  ) => {
     const res = await fetch(`/api/admin/products/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -202,7 +228,8 @@ export function AdminProductsPanel({
     });
     if (res.ok) {
       showToast("อัปเดตข้อมูลสินค้าเรียบร้อยแล้ว");
-      loadAll();
+      await loadAll(true);
+      return true;
     } else {
       const d = await res.json();
       showToast(d.error || "อัปเดตไม่สำเร็จ");
@@ -255,13 +282,13 @@ export function AdminProductsPanel({
     }
     showToast("เพิ่มรายการสินค้าใหม่เรียบร้อยแล้ว");
     setShowNewProduct(false);
-    loadAll();
+    await loadAll(true);
   };
 
   const handleAttachProductMedia = async (
     productId: string,
     file: File,
-    kind: "image" | "glb"
+    kind: "image" | "glb",
   ) => {
     const url = await uploadFile(file, kind === "glb" ? "models" : "products");
     if (!url) return;
@@ -272,7 +299,12 @@ export function AdminProductsPanel({
       });
     } else {
       await quickPatchProduct(productId, {
-        addImage: { url, highResUrl: url, role: "detail", altTh: "ภาพถ่ายเพิ่มเติม" },
+        addImage: {
+          url,
+          highResUrl: url,
+          role: "detail",
+          altTh: "ภาพถ่ายเพิ่มเติม",
+        },
       });
     }
   };
@@ -290,8 +322,14 @@ export function AdminProductsPanel({
     });
     if (res.ok) {
       showToast("บันทึกหมวดหมู่เรียบร้อยแล้ว");
-      setCatForm({ slug: "", nameTh: "", nameEn: "", description: "", curatorialNote: "" });
-      loadAll();
+      setCatForm({
+        slug: "",
+        nameTh: "",
+        nameEn: "",
+        description: "",
+        curatorialNote: "",
+      });
+      await loadAll(true);
     } else {
       const data = await res.json().catch(() => ({}));
       showToast(data.error || "ไม่สามารถบันทึกหมวดหมู่ได้");
@@ -316,7 +354,7 @@ export function AdminProductsPanel({
         verificationUrl: "",
         notes: "",
       }));
-      loadAll();
+      await loadAll(true);
     } else {
       const data = await res.json().catch(() => ({}));
       showToast(data.error || "ไม่สามารถแนบใบรับรองได้");
@@ -324,16 +362,19 @@ export function AdminProductsPanel({
   };
 
   const handleDeleteCert = async (id: string) => {
-    const res = await fetch(`/api/admin/certificates?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
+    const res = await fetch(
+      `/api/admin/certificates?id=${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+      },
+    );
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       showToast(data.error || "ไม่สามารถลบเอกสารใบรับรองได้");
       return;
     }
     showToast("ลบเอกสารใบรับรองแล้ว");
-    loadAll();
+    await loadAll(true);
   };
 
   const handleCreateArticle = async (e: React.FormEvent) => {
@@ -354,28 +395,45 @@ export function AdminProductsPanel({
         excerpt: "",
         content: "",
       });
-      loadAll();
+      await loadAll(true);
     } else {
       const data = await res.json().catch(() => ({}));
       showToast(data.error || "ไม่สามารถเผยแพร่บทความได้");
     }
   };
 
+  if (failed)
+    return (
+      <div role="alert">
+        โหลดข้อมูลไม่สำเร็จ{" "}
+        <button className="btn-secondary" onClick={() => loadAll()}>
+          ลองใหม่
+        </button>
+      </div>
+    );
   if (loading) {
-    return <p className="text-sm text-secondary py-8">กำลังโหลดข้อมูลทะเบียน...</p>;
+    return (
+      <p className="text-sm text-secondary py-8">กำลังโหลดข้อมูลทะเบียน...</p>
+    );
   }
 
   /* 1. PRODUCTS, STOCK, 3D MODELS & HOMEPAGE CURATION */
   if (activeTab === "products") {
+    const term = search.trim().toLowerCase();
+    const matches = products.filter((p) =>
+      [p.catalogCode, p.nameTh, p.category.nameTh].some((value) =>
+        value.toLowerCase().includes(term),
+      ),
+    );
     return (
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold text-charcoal">
-              จัดการสินค้า สต็อก ภาพถ่าย โมเดล 3D และหน้าแรก ({products.length} รายการ)
+              ทะเบียนสินค้า · {products.length} รายการ
             </h2>
             <p className="text-xs text-secondary mt-0.5">
-              ปรับราคา สต็อก สถานะการแสดงบนหน้าแรก (Featured / Hero 3D) และอัปโหลดภาพถ่ายจริงหรือไฟล์ .glb
+              จัดการราคา จำนวนคงเหลือ ภาพถ่าย และโมเดล 3D
             </p>
           </div>
           <button
@@ -384,13 +442,16 @@ export function AdminProductsPanel({
             className="btn-primary text-sm"
           >
             <Plus className="w-4 h-4" />
-            {showNewProduct ? "ปิดแบบฟอร์ม" : "เพิ่มวัตถุสะสมใหม่"}
+            {showNewProduct ? "ปิดแบบฟอร์ม" : "เพิ่มสินค้า"}
           </button>
         </div>
 
         {showNewProduct && (
           <form
-            onSubmit={handleCreateProduct}
+            onSubmit={(e) => {
+              e.preventDefault();
+              run("กำลังบันทึก…", () => handleCreateProduct(e));
+            }}
             className="bg-surface border border-charcoal rounded-[4px] p-6 space-y-4"
           >
             <h3 className="text-base font-semibold text-charcoal border-b border-border pb-2">
@@ -401,19 +462,25 @@ export function AdminProductsPanel({
                 required
                 placeholder="รหัสทะเบียน (เช่น RK-AM-2515-014)"
                 value={newProd.catalogCode}
-                onChange={(e) => setNewProd({ ...newProd, catalogCode: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, catalogCode: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 required
                 placeholder="Slug URL (ภาษาอังกฤษ เช่น somdej-2515)"
                 value={newProd.slug}
-                onChange={(e) => setNewProd({ ...newProd, slug: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, slug: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <select
                 value={newProd.categoryId}
-                onChange={(e) => setNewProd({ ...newProd, categoryId: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, categoryId: e.target.value })
+                }
                 className="input-archival text-sm"
               >
                 {categories.map((c) => (
@@ -428,14 +495,18 @@ export function AdminProductsPanel({
                 required
                 placeholder="ชื่อสินค้าภาษาไทย *"
                 value={newProd.nameTh}
-                onChange={(e) => setNewProd({ ...newProd, nameTh: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, nameTh: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 required
                 placeholder="ชื่อสินค้าภาษาอังกฤษ *"
                 value={newProd.nameEn}
-                onChange={(e) => setNewProd({ ...newProd, nameEn: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, nameEn: e.target.value })
+                }
                 className="input-archival text-sm"
               />
             </div>
@@ -444,14 +515,18 @@ export function AdminProductsPanel({
                 type="number"
                 placeholder="ปี พ.ศ."
                 value={newProd.yearBE}
-                onChange={(e) => setNewProd({ ...newProd, yearBE: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, yearBE: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 type="number"
                 placeholder="ปี ค.ศ."
                 value={newProd.yearCE}
-                onChange={(e) => setNewProd({ ...newProd, yearCE: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, yearCE: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
@@ -459,7 +534,9 @@ export function AdminProductsPanel({
                 type="number"
                 placeholder="ราคา (บาท) *"
                 value={newProd.priceThb}
-                onChange={(e) => setNewProd({ ...newProd, priceThb: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, priceThb: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
@@ -467,7 +544,9 @@ export function AdminProductsPanel({
                 type="number"
                 placeholder="จำนวนสต็อก *"
                 value={newProd.stock}
-                onChange={(e) => setNewProd({ ...newProd, stock: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, stock: e.target.value })
+                }
                 className="input-archival text-sm"
               />
             </div>
@@ -476,21 +555,27 @@ export function AdminProductsPanel({
                 required
                 placeholder="ยุคสมัย (เช่น รัชกาลที่ 9 พ.ศ. 2515)"
                 value={newProd.eraLabel}
-                onChange={(e) => setNewProd({ ...newProd, eraLabel: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, eraLabel: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 required
                 placeholder="วัด / โรงกษาปณ์ / ผู้สร้าง *"
                 value={newProd.makerOrMint}
-                onChange={(e) => setNewProd({ ...newProd, makerOrMint: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, makerOrMint: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 required
                 placeholder="วัสดุ *"
                 value={newProd.material}
-                onChange={(e) => setNewProd({ ...newProd, material: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, material: e.target.value })
+                }
                 className="input-archival text-sm"
               />
             </div>
@@ -499,19 +584,25 @@ export function AdminProductsPanel({
                 required
                 placeholder="ขนาด (เช่น 2.4 × 3.6 ซม.)"
                 value={newProd.dimensions}
-                onChange={(e) => setNewProd({ ...newProd, dimensions: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, dimensions: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 placeholder="รุ่น / พิมพ์"
                 value={newProd.edition}
-                onChange={(e) => setNewProd({ ...newProd, edition: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, edition: e.target.value })
+                }
                 className="input-archival text-sm"
               />
               <input
                 placeholder="หมายเลข / โค้ดกำกับ"
                 value={newProd.serialNumber}
-                onChange={(e) => setNewProd({ ...newProd, serialNumber: e.target.value })}
+                onChange={(e) =>
+                  setNewProd({ ...newProd, serialNumber: e.target.value })
+                }
                 className="input-archival text-sm"
               />
             </div>
@@ -520,7 +611,9 @@ export function AdminProductsPanel({
               rows={2}
               placeholder="หมายเหตุสภาพวัตถุจริง *"
               value={newProd.conditionNote}
-              onChange={(e) => setNewProd({ ...newProd, conditionNote: e.target.value })}
+              onChange={(e) =>
+                setNewProd({ ...newProd, conditionNote: e.target.value })
+              }
               className="input-archival text-sm"
             />
             <textarea
@@ -528,7 +621,9 @@ export function AdminProductsPanel({
               rows={3}
               placeholder="ประวัติความเป็นมาที่ตรวจสอบได้ *"
               value={newProd.history}
-              onChange={(e) => setNewProd({ ...newProd, history: e.target.value })}
+              onChange={(e) =>
+                setNewProd({ ...newProd, history: e.target.value })
+              }
               className="input-archival text-sm"
             />
 
@@ -544,13 +639,15 @@ export function AdminProductsPanel({
                   type="file"
                   accept="image/*"
                   className="sr-only"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      const url = await uploadFile(f, "products");
-                      if (url) setNewProd((p) => ({ ...p, imageUrl: url }));
-                    }
-                  }}
+                  onChange={(e) =>
+                    run("กำลังอัปโหลด…", async () => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        const url = await uploadFile(f, "products");
+                        if (url) setNewProd((p) => ({ ...p, imageUrl: url }));
+                      }
+                    })
+                  }
                 />
               </label>
               <label className="flex items-center gap-2 border border-dashed border-border-strong p-3 rounded-[4px] text-xs cursor-pointer bg-ivory">
@@ -564,13 +661,16 @@ export function AdminProductsPanel({
                   type="file"
                   accept=".glb,.gltf"
                   className="sr-only"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (f) {
-                      const url = await uploadFile(f, "models");
-                      if (url) setNewProd((p) => ({ ...p, modelGlbUrl: url }));
-                    }
-                  }}
+                  onChange={(e) =>
+                    run("กำลังอัปโหลด…", async () => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        const url = await uploadFile(f, "models");
+                        if (url)
+                          setNewProd((p) => ({ ...p, modelGlbUrl: url }));
+                      }
+                    })
+                  }
                 />
               </label>
             </div>
@@ -581,8 +681,21 @@ export function AdminProductsPanel({
           </form>
         )}
 
+        <div className="inventory-tools">
+          <input
+            type="search"
+            aria-label="ค้นหาในทะเบียนสินค้า"
+            placeholder="ค้นหาชื่อ รหัส หรือหมวดหมู่"
+            className="input-archival"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <span role="status">
+            {matches.length ? `พบ ${matches.length} รายการ` : "ไม่พบสินค้า"}
+          </span>
+        </div>
         <div className="bg-surface border border-border rounded-[4px] overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse">
+          <table className="inventory w-full text-left text-sm border-collapse">
             <thead>
               <tr className="border-b border-border bg-beige text-xs text-secondary uppercase">
                 <th className="p-3.5">วัตถุสะสม</th>
@@ -594,7 +707,7 @@ export function AdminProductsPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {products.map((p) => {
+              {matches.map((p) => {
                 const isEditing = editingId === p.id;
                 return (
                   <tr key={p.id} className="hover:bg-ivory/60">
@@ -617,7 +730,11 @@ export function AdminProductsPanel({
                             {p.nameTh}
                           </p>
                           <p className="text-[11px] text-muted">
-                            ภาพ {p.images.length} มุม • ใบรับรอง {p.certificates.length}
+                            <span className="compact-category">
+                              {p.category.nameTh} ·{" "}
+                            </span>
+                            ภาพ {p.images.length} มุม • ใบรับรอง{" "}
+                            {p.certificates.length}
                           </p>
                         </div>
                       </div>
@@ -630,12 +747,14 @@ export function AdminProductsPanel({
                         <div className="flex flex-col gap-1.5">
                           <input
                             type="number"
+                            aria-label="ราคา (บาท)"
                             value={editPrice}
                             onChange={(e) => setEditPrice(e.target.value)}
                             className="border border-charcoal bg-ivory px-2 py-1 rounded-[3px] w-28 text-xs"
                           />
                           <input
                             type="number"
+                            aria-label="จำนวนคงเหลือ"
                             value={editStock}
                             onChange={(e) => setEditStock(e.target.value)}
                             className="border border-charcoal bg-ivory px-2 py-1 rounded-[3px] w-20 text-xs"
@@ -646,15 +765,20 @@ export function AdminProductsPanel({
                           <p className="font-semibold tabular-nums">
                             {formatThb(p.priceThb)}
                           </p>
-                          <p className="text-xs text-muted">คงเหลือ {p.stock} ชิ้น</p>
+                          <p className="text-xs text-muted">
+                            คงเหลือ {p.stock} ชิ้น
+                          </p>
                         </div>
                       )}
                     </td>
                     <td className="p-3.5 whitespace-nowrap">
                       {isEditing ? (
                         <select
+                          aria-label="สถานะสินค้า"
                           value={editStatus}
-                          onChange={(e) => setEditStatus(e.target.value as ProductStatus)}
+                          onChange={(e) =>
+                            setEditStatus(e.target.value as ProductStatus)
+                          }
                           className="border border-charcoal bg-ivory px-2 py-1 rounded-[3px] text-xs"
                         >
                           <option value="AVAILABLE">พร้อมให้สะสม</option>
@@ -672,8 +796,13 @@ export function AdminProductsPanel({
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
+                          aria-pressed={p.isFeatured}
                           onClick={() =>
-                            quickPatchProduct(p.id, { isFeatured: !p.isFeatured })
+                            run("กำลังบันทึก…", () =>
+                              quickPatchProduct(p.id, {
+                                isFeatured: !p.isFeatured,
+                              }),
+                            )
                           }
                           className={`px-2 py-1 text-[11px] rounded-[3px] border cursor-pointer inline-flex items-center gap-1 ${
                             p.isFeatured
@@ -687,9 +816,11 @@ export function AdminProductsPanel({
                         <button
                           type="button"
                           onClick={() =>
-                            quickPatchProduct(p.id, {
-                              isHeroShowcase: !p.isHeroShowcase,
-                            })
+                            run("กำลังบันทึก…", () =>
+                              quickPatchProduct(p.id, {
+                                isHeroShowcase: !p.isHeroShowcase,
+                              }),
+                            )
                           }
                           className={`px-2 py-1 text-[11px] rounded-[3px] border cursor-pointer inline-flex items-center gap-1 ${
                             p.isHeroShowcase
@@ -698,7 +829,7 @@ export function AdminProductsPanel({
                           }`}
                         >
                           <Sparkles className="w-3 h-3" />
-                          Hero 3D
+                          สไลด์
                         </button>
                       </div>
                     </td>
@@ -707,14 +838,18 @@ export function AdminProductsPanel({
                         <>
                           <button
                             type="button"
-                            onClick={async () => {
-                              await quickPatchProduct(p.id, {
-                                priceThb: Number(editPrice),
-                                stock: Number(editStock),
-                                status: editStatus,
-                              });
-                              setEditingId(null);
-                            }}
+                            onClick={() =>
+                              run("กำลังบันทึก…", async () => {
+                                if (
+                                  await quickPatchProduct(p.id, {
+                                    priceThb: Number(editPrice),
+                                    stock: Number(editStock),
+                                    status: editStatus,
+                                  })
+                                )
+                                  setEditingId(null);
+                              })
+                            }
                             className="px-2.5 py-1 bg-charcoal text-ivory text-xs rounded-[3px] cursor-pointer"
                           >
                             บันทึก
@@ -749,7 +884,10 @@ export function AdminProductsPanel({
                               className="sr-only"
                               onChange={(e) => {
                                 const f = e.target.files?.[0];
-                                if (f) handleAttachProductMedia(p.id, f, "image");
+                                if (f)
+                                  run("กำลังอัปโหลดภาพ…", () =>
+                                    handleAttachProductMedia(p.id, f, "image"),
+                                  );
                               }}
                             />
                           </label>
@@ -761,7 +899,10 @@ export function AdminProductsPanel({
                               className="sr-only"
                               onChange={(e) => {
                                 const f = e.target.files?.[0];
-                                if (f) handleAttachProductMedia(p.id, f, "glb");
+                                if (f)
+                                  run("กำลังอัปโหลดโมเดล…", () =>
+                                    handleAttachProductMedia(p.id, f, "glb"),
+                                  );
                               }}
                             />
                           </label>
@@ -783,13 +924,21 @@ export function AdminProductsPanel({
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-7 space-y-3">
-          <h2 className="text-xl font-semibold text-charcoal">หมวดหมู่จัดแสดง ({categories.length})</h2>
+          <h2 className="text-xl font-semibold text-charcoal">
+            หมวดหมู่จัดแสดง ({categories.length})
+          </h2>
           <div className="bg-surface border border-border rounded-[4px] divide-y divide-border">
             {categories.map((c) => (
-              <div key={c.id} className="p-4 flex items-start justify-between gap-4">
+              <div
+                key={c.id}
+                className="p-4 flex items-start justify-between gap-4"
+              >
                 <div>
                   <p className="font-semibold text-charcoal">
-                    {c.nameTh} <span className="text-xs text-muted">({c.nameEn} • /{c.slug})</span>
+                    {c.nameTh}{" "}
+                    <span className="text-xs text-muted">
+                      ({c.nameEn} • /{c.slug})
+                    </span>
                   </p>
                   <p className="text-xs text-secondary mt-1">{c.description}</p>
                 </div>
@@ -801,10 +950,15 @@ export function AdminProductsPanel({
           </div>
         </div>
         <form
-          onSubmit={handleCreateCategory}
+          onSubmit={(e) => {
+            e.preventDefault();
+            run("กำลังบันทึก…", () => handleCreateCategory(e));
+          }}
           className="lg:col-span-5 bg-surface border border-border rounded-[4px] p-6 space-y-3 h-fit"
         >
-          <h3 className="text-base font-semibold text-charcoal">เพิ่มหมวดหมู่ใหม่</h3>
+          <h3 className="text-base font-semibold text-charcoal">
+            เพิ่มหมวดหมู่ใหม่
+          </h3>
           <input
             required
             placeholder="Slug (เช่น porcelain)"
@@ -831,7 +985,9 @@ export function AdminProductsPanel({
             rows={2}
             placeholder="คำอธิบายหมวดหมู่"
             value={catForm.description}
-            onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
+            onChange={(e) =>
+              setCatForm({ ...catForm, description: e.target.value })
+            }
             className="input-archival text-sm"
           />
           <button type="submit" className="btn-primary w-full text-sm">
@@ -867,13 +1023,16 @@ export function AdminProductsPanel({
                       {c.issuerName} — เลขที่ {c.certificateNo}
                     </p>
                     <p className="text-xs text-secondary">
-                      วัตถุ: {c.product.catalogCode} ({c.product.nameTh}) • ผลตรวจ:{" "}
-                      <strong>{c.gradeOrVerdict}</strong>
+                      วัตถุ: {c.product.catalogCode} ({c.product.nameTh}) •
+                      ผลตรวจ: <strong>{c.gradeOrVerdict}</strong>
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleDeleteCert(c.id)}
+                    onClick={() => {
+                      if (confirm("ลบใบรับรองนี้ใช่ไหม"))
+                        run("กำลังลบ…", () => handleDeleteCert(c.id));
+                    }}
                     className="text-danger p-1.5 cursor-pointer"
                     aria-label="ลบใบรับรอง"
                   >
@@ -886,13 +1045,20 @@ export function AdminProductsPanel({
         </div>
 
         <form
-          onSubmit={handleCreateCert}
+          onSubmit={(e) => {
+            e.preventDefault();
+            run("กำลังบันทึก…", () => handleCreateCert(e));
+          }}
           className="lg:col-span-5 bg-surface border border-border rounded-[4px] p-6 space-y-3 h-fit"
         >
-          <h3 className="text-base font-semibold text-charcoal">แนบเอกสารใบรับรองจริง</h3>
+          <h3 className="text-base font-semibold text-charcoal">
+            แนบเอกสารใบรับรองจริง
+          </h3>
           <select
             value={certForm.productId}
-            onChange={(e) => setCertForm({ ...certForm, productId: e.target.value })}
+            onChange={(e) =>
+              setCertForm({ ...certForm, productId: e.target.value })
+            }
             className="input-archival text-sm"
           >
             {products.map((p) => (
@@ -905,27 +1071,35 @@ export function AdminProductsPanel({
             required
             placeholder="ชื่อสถาบัน/สมาคมผู้ออกใบรับรอง (เช่น NGC, PCGS, PMG)"
             value={certForm.issuerName}
-            onChange={(e) => setCertForm({ ...certForm, issuerName: e.target.value })}
+            onChange={(e) =>
+              setCertForm({ ...certForm, issuerName: e.target.value })
+            }
             className="input-archival text-sm"
           />
           <input
             required
             placeholder="เลขที่ใบรับรอง *"
             value={certForm.certificateNo}
-            onChange={(e) => setCertForm({ ...certForm, certificateNo: e.target.value })}
+            onChange={(e) =>
+              setCertForm({ ...certForm, certificateNo: e.target.value })
+            }
             className="input-archival text-sm"
           />
           <input
             required
             placeholder="เกรดหรือผลการรับรอง *"
             value={certForm.gradeOrVerdict}
-            onChange={(e) => setCertForm({ ...certForm, gradeOrVerdict: e.target.value })}
+            onChange={(e) =>
+              setCertForm({ ...certForm, gradeOrVerdict: e.target.value })
+            }
             className="input-archival text-sm"
           />
           <input
             placeholder="ลิงก์ตรวจสอบออนไลน์ของสถาบัน (ถ้ามี)"
             value={certForm.verificationUrl}
-            onChange={(e) => setCertForm({ ...certForm, verificationUrl: e.target.value })}
+            onChange={(e) =>
+              setCertForm({ ...certForm, verificationUrl: e.target.value })
+            }
             className="input-archival text-sm"
           />
           <label className="flex items-center gap-2 border border-dashed border-border-strong p-3 rounded-[4px] text-xs cursor-pointer bg-ivory">
@@ -939,13 +1113,15 @@ export function AdminProductsPanel({
               type="file"
               accept="image/*,.pdf"
               className="sr-only"
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (f) {
-                  const url = await uploadFile(f, "certificates");
-                  if (url) setCertForm((c) => ({ ...c, documentUrl: url }));
-                }
-              }}
+              onChange={(e) =>
+                run("กำลังอัปโหลด…", async () => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    const url = await uploadFile(f, "certificates");
+                    if (url) setCertForm((c) => ({ ...c, documentUrl: url }));
+                  }
+                })
+              }
             />
           </label>
           <button type="submit" className="btn-primary w-full text-sm">
@@ -965,27 +1141,39 @@ export function AdminProductsPanel({
         </h2>
         <div className="bg-surface border border-border rounded-[4px] divide-y divide-border">
           {articles.map((a) => (
-            <div key={a.id} className="p-4 flex items-start justify-between gap-4">
+            <div
+              key={a.id}
+              className="p-4 flex items-start justify-between gap-4"
+            >
               <div>
-                <p className="text-xs font-semibold text-brass-dark">{a.category}</p>
-                <p className="font-semibold text-charcoal text-sm mt-0.5">{a.titleTh}</p>
-                <p className="text-xs text-muted mt-1 line-clamp-2">{a.excerpt}</p>
+                <p className="text-xs font-semibold text-brass-dark">
+                  {a.category}
+                </p>
+                <p className="font-semibold text-charcoal text-sm mt-0.5">
+                  {a.titleTh}
+                </p>
+                <p className="text-xs text-muted mt-1 line-clamp-2">
+                  {a.excerpt}
+                </p>
               </div>
               <button
                 type="button"
-                onClick={async () => {
-                  const res = await fetch(
-                    `/api/admin/articles?id=${encodeURIComponent(a.id)}`,
-                    { method: "DELETE" }
-                  );
-                  if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    showToast(data.error || "ไม่สามารถลบบทความได้");
-                    return;
-                  }
-                  showToast("ลบบทความเรียบร้อยแล้ว");
-                  loadAll();
-                }}
+                onClick={() =>
+                  run("กำลังลบ…", async () => {
+                    if (!confirm("ลบบทความนี้ใช่ไหม")) return;
+                    const res = await fetch(
+                      `/api/admin/articles?id=${encodeURIComponent(a.id)}`,
+                      { method: "DELETE" },
+                    );
+                    if (!res.ok) {
+                      const data = await res.json().catch(() => ({}));
+                      showToast(data.error || "ไม่สามารถลบบทความได้");
+                      return;
+                    }
+                    showToast("ลบบทความเรียบร้อยแล้ว");
+                    await loadAll(true);
+                  })
+                }
                 className="text-danger p-1.5 cursor-pointer"
                 aria-label="ลบบทความ"
               >
@@ -997,10 +1185,15 @@ export function AdminProductsPanel({
       </div>
 
       <form
-        onSubmit={handleCreateArticle}
+        onSubmit={(e) => {
+          e.preventDefault();
+          run("กำลังบันทึก…", () => handleCreateArticle(e));
+        }}
         className="lg:col-span-6 bg-surface border border-border rounded-[4px] p-6 space-y-3 h-fit"
       >
-        <h3 className="text-base font-semibold text-charcoal">เขียนบทความประวัติศาสตร์ใหม่</h3>
+        <h3 className="text-base font-semibold text-charcoal">
+          เขียนบทความประวัติศาสตร์ใหม่
+        </h3>
         <input
           required
           placeholder="Slug URL (ภาษาอังกฤษ เช่น history-of-siam-coins)"
@@ -1020,7 +1213,9 @@ export function AdminProductsPanel({
             required
             placeholder="หมวดบทความ"
             value={artForm.category}
-            onChange={(e) => setArtForm({ ...artForm, category: e.target.value })}
+            onChange={(e) =>
+              setArtForm({ ...artForm, category: e.target.value })
+            }
             className="input-archival text-sm"
           />
           <input

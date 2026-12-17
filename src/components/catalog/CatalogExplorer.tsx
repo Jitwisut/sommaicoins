@@ -1,17 +1,18 @@
 "use client";
 import { ShopContact } from "@/components/ShopContact";
 
-
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
-import { Search, SlidersHorizontal, RotateCcw, LayoutGrid, List } from "lucide-react";
-import { ProductCard, type ProductCardData } from "./ProductCard";
+import { Progress } from "../Progress";
 import {
-  CONDITION_LABELS,
-  PRODUCT_STATUS_LABELS,
-  AUTHENTICITY_LABELS,
-  formatThb,
-} from "@/lib/format";
+  Search,
+  SlidersHorizontal,
+  RotateCcw,
+  LayoutGrid,
+  List,
+  X,
+} from "lucide-react";
+import { ProductCard, type ProductCardData } from "./ProductCard";
+import { CONDITION_LABELS, AUTHENTICITY_LABELS } from "@/lib/format";
 import type { ConditionGrade } from "@prisma/client";
 
 interface CategorySummary {
@@ -48,7 +49,9 @@ export function CatalogExplorer({
   const [loading, setLoading] = useState(false);
 
   const [q, setQ] = useState(initialQuery);
-  const [category, setCategory] = useState(lockedCategory?.slug || initialCategory);
+  const [category, setCategory] = useState(
+    lockedCategory?.slug || initialCategory,
+  );
   const [country, setCountry] = useState("all");
   const [material, setMaterial] = useState("all");
   const [condition, setCondition] = useState("all");
@@ -59,7 +62,7 @@ export function CatalogExplorer({
   const [maxPrice, setMaxPrice] = useState("");
   const [year, setYear] = useState("");
   const [sort, setSort] = useState("featured");
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const isFirstRenderRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
@@ -99,19 +102,34 @@ export function CatalogExplorer({
         setLoading(false);
       }
     }
-  }, [q, category, country, material, condition, availability, authenticity, minPrice, maxPrice, year, sort]);
+  }, [
+    q,
+    category,
+    country,
+    material,
+    condition,
+    availability,
+    authenticity,
+    minPrice,
+    maxPrice,
+    year,
+    sort,
+  ]);
 
   useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
       return;
     }
+    setLoading(true);
+    setFailed(false);
     const timer = setTimeout(() => {
       fetchFiltered();
     }, 180);
     return () => {
       clearTimeout(timer);
       abortRef.current?.abort();
+      abortRef.current = null;
     };
   }, [fetchFiltered]);
 
@@ -132,40 +150,79 @@ export function CatalogExplorer({
   const selectedCategoryObj =
     lockedCategory || categories.find((c) => c.slug === category) || null;
 
-  return (
-    <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 py-10 lg:py-14">
-      {/* Page Header — Double-Rule Fine Print Archival Header */}
-      <div className="archival-rule py-6 space-y-2">
-        <div className="flex items-center gap-2.5">
-          <span className="seal-mark" aria-hidden="true" />
-          <p className="archival-label text-[11px] font-medium text-seal">
-            {selectedCategoryObj
-              ? `${selectedCategoryObj.nameEn}`
-              : "Rattanakal Archive"}
-          </p>
-        </div>
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-          <div>
-            <h1 className="font-heritage-th text-3xl sm:text-4xl font-semibold text-charcoal tracking-tight">
-              {selectedCategoryObj
-                ? selectedCategoryObj.nameTh
-                : "วัตถุสะสมทั้งหมด"}
-            </h1>
-            <p className="text-base text-secondary mt-2 max-w-2xl">
-              {selectedCategoryObj
-                ? selectedCategoryObj.description
-                : "ค้นหาด้วยชื่อ ปีที่สร้าง รุ่น หรือหมายเลขทะเบียน"}
-            </p>
-          </div>
-          <p className="font-ui-en text-xs font-medium text-charcoal uppercase tracking-wider tabular-nums">
-            {failed ? "" : loading ? "กำลังค้นหา…" : `พบ ${products.length} รายการ`}
-          </p>
-        </div>
-      </div>
+  const activeFilters = [
+    { label: country, remove: () => setCountry("all") },
+    { label: material, remove: () => setMaterial("all") },
+    {
+      label: CONDITION_LABELS[condition as ConditionGrade]?.th,
+      remove: () => setCondition("all"),
+    },
+    {
+      label:
+        availability === "available"
+          ? "พร้อมให้สะสม"
+          : availability === "sold"
+            ? "จองหรือขายแล้ว"
+            : "",
+      remove: () => setAvailability("all"),
+    },
+    {
+      label: AUTHENTICITY_LABELS[authenticity],
+      remove: () => setAuthenticity("all"),
+    },
+    { label: minPrice && `จาก ฿${minPrice}`, remove: () => setMinPrice("") },
+    { label: maxPrice && `ถึง ฿${maxPrice}`, remove: () => setMaxPrice("") },
+    { label: year && `ปี ${year}`, remove: () => setYear("") },
+  ].filter((item) => item.label && item.label !== "all");
+  const filterCount = activeFilters.length;
 
-      {/* Prominent Senior-Friendly Search & Sort Bar */}
-      <div className="py-6 border-b border-border flex flex-col lg:flex-row gap-4 items-stretch lg:items-center justify-between">
-        <div className="relative flex-1 max-w-2xl">
+  return (
+    <div className="registry archive-page">
+      <header className="archive-title">
+        <div>
+          <p>
+            <i className="seal-mark" />{" "}
+            {selectedCategoryObj?.nameEn || "The Collection"}
+          </p>
+          <h1>{selectedCategoryObj?.nameTh || "วัตถุสะสมทั้งหมด"}</h1>
+        </div>
+        <div className="result-count" aria-live="polite">
+          {loading ? (
+            <Progress>กำลังค้นหา…</Progress>
+          ) : (
+            !failed && (
+              <>
+                <b>{products.length}</b> รายการ
+              </>
+            )
+          )}
+        </div>
+      </header>
+      {lockedCategory && (
+        <p className="mb-5 text-secondary">{lockedCategory.description}</p>
+      )}
+      {!lockedCategory && (
+        <nav className="collection-index" aria-label="เลือกหมวดหมู่">
+          {[{ slug: "all", nameTh: "ทั้งหมด" }, ...categories].map((c) => (
+            <button
+              key={c.slug}
+              type="button"
+              aria-pressed={category === c.slug}
+              onClick={(e) => {
+                setCategory(c.slug);
+                e.currentTarget.scrollIntoView({
+                  block: "nearest",
+                  inline: "nearest",
+                });
+              }}
+            >
+              {c.nameTh}
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className="registry-tools">
+        <div className="relative">
           <Search
             className="w-5 h-5 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -183,32 +240,34 @@ export function CatalogExplorer({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="registry-options">
           <button
             type="button"
-            onClick={() => setMobileFiltersOpen((v) => !v)}
-            className="lg:hidden btn-secondary px-4"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-controls="filters"
+            className="btn-secondary px-4"
           >
             <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-            ตัวกรองสินค้า
+            ตัวกรอง {filterCount > 0 && `(${filterCount})`}
           </button>
 
-          <div className="flex items-center gap-2 min-w-0 w-full order-last sm:order-none sm:w-auto">
-            <label htmlFor="catalog-sort" className="text-sm font-medium text-secondary shrink-0">
+          <div className="min-w-0">
+            <label htmlFor="catalog-sort" className="sr-only">
               เรียงลำดับ:
             </label>
             <select
               id="catalog-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="input-archival min-w-0 sm:min-w-[200px]"
+              className="input-archival"
             >
-              <option value="featured">รายการคัดสรรแนะนำ</option>
-              <option value="newest">สินค้าเข้าใหม่ล่าสุด</option>
+              <option value="featured">คัดสรรแนะนำ</option>
+              <option value="newest">เข้าใหม่ล่าสุด</option>
               <option value="price_asc">ราคา: ต่ำไปสูง</option>
               <option value="price_desc">ราคา: สูงไปต่ำ</option>
-              <option value="year_asc">ปีที่สร้าง: เก่าที่สุดก่อน</option>
-              <option value="year_desc">ปีที่สร้าง: ใหม่ที่สุดก่อน</option>
+              <option value="year_asc">ปีเก่าก่อน</option>
+              <option value="year_desc">ปีใหม่ก่อน</option>
             </select>
           </div>
 
@@ -247,53 +306,14 @@ export function CatalogExplorer({
         </div>
       </div>
 
-      {/* Main Content + Elder-Friendly Structured Filter Sidebar */}
-      <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <aside
-          aria-label="ตัวกรองคอลเลกชัน"
-          className={`lg:col-span-3 bg-surface border border-border rounded-[4px] p-6 space-y-6 ${
-            mobileFiltersOpen ? "block" : "hidden lg:block"
-          }`}
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-border">
-            <h2 className="text-base font-semibold text-charcoal">
-              ตัวกรองอย่างละเอียด
-            </h2>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-xs font-medium text-secondary hover:text-charcoal cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              ล้างตัวกรอง
-            </button>
-          </div>
-
-          {/* Category */}
-          {!lockedCategory && (
-            <div className="space-y-2">
-              <label htmlFor="filter-category" className="block text-sm font-semibold text-charcoal">
-                ประเภทวัตถุสะสม
-              </label>
-              <select
-                id="filter-category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="input-archival"
-              >
-                <option value="all">ทุกหมวดหมู่</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.slug}>
-                    {c.nameTh} ({c._count.products})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
+      <div>
+        <aside id="filters" hidden={!filtersOpen} aria-label="ตัวกรองคอลเลกชัน">
           {/* Availability */}
           <div className="space-y-2">
-            <label htmlFor="filter-availability" className="block text-sm font-semibold text-charcoal">
+            <label
+              htmlFor="filter-availability"
+              className="block text-sm font-semibold text-charcoal"
+            >
               สถานะสินค้าคงเหลือ
             </label>
             <select
@@ -310,7 +330,10 @@ export function CatalogExplorer({
 
           {/* Authentication Status (Section 17) */}
           <div className="space-y-2">
-            <label htmlFor="filter-auth" className="block text-sm font-semibold text-charcoal">
+            <label
+              htmlFor="filter-auth"
+              className="block text-sm font-semibold text-charcoal"
+            >
               สถานะการตรวจสอบ / ใบรับรอง
             </label>
             <select
@@ -321,14 +344,21 @@ export function CatalogExplorer({
             >
               <option value="all">ทุกสถานะ</option>
               <option value="CERTIFIED">มีเอกสารใบรับรองแนบ</option>
-              <option value="IN_HOUSE_INSPECTED">ผ่านการบันทึกสภาพโดยภัณฑารักษ์</option>
-              <option value="UNATTACHED">ยังไม่มีใบรับรองสถาบันภายนอกแนบ</option>
+              <option value="IN_HOUSE_INSPECTED">
+                ผ่านการบันทึกสภาพโดยภัณฑารักษ์
+              </option>
+              <option value="UNATTACHED">
+                ยังไม่มีใบรับรองสถาบันภายนอกแนบ
+              </option>
             </select>
           </div>
 
           {/* Country */}
           <div className="space-y-2">
-            <label htmlFor="filter-country" className="block text-sm font-semibold text-charcoal">
+            <label
+              htmlFor="filter-country"
+              className="block text-sm font-semibold text-charcoal"
+            >
               ประเทศ / ยุคสมัย
             </label>
             <select
@@ -348,7 +378,10 @@ export function CatalogExplorer({
 
           {/* Material */}
           <div className="space-y-2">
-            <label htmlFor="filter-material" className="block text-sm font-semibold text-charcoal">
+            <label
+              htmlFor="filter-material"
+              className="block text-sm font-semibold text-charcoal"
+            >
               วัสดุ
             </label>
             <select
@@ -368,7 +401,10 @@ export function CatalogExplorer({
 
           {/* Condition */}
           <div className="space-y-2">
-            <label htmlFor="filter-condition" className="block text-sm font-semibold text-charcoal">
+            <label
+              htmlFor="filter-condition"
+              className="block text-sm font-semibold text-charcoal"
+            >
               สภาพวัตถุ
             </label>
             <select
@@ -378,17 +414,22 @@ export function CatalogExplorer({
               className="input-archival"
             >
               <option value="all">ทุกระดับสภาพ</option>
-              {(Object.keys(CONDITION_LABELS) as ConditionGrade[]).map((grade) => (
-                <option key={grade} value={grade}>
-                  {CONDITION_LABELS[grade].th}
-                </option>
-              ))}
+              {(Object.keys(CONDITION_LABELS) as ConditionGrade[]).map(
+                (grade) => (
+                  <option key={grade} value={grade}>
+                    {CONDITION_LABELS[grade].th}
+                  </option>
+                ),
+              )}
             </select>
           </div>
 
           {/* Year */}
           <div className="space-y-2">
-            <label htmlFor="filter-year" className="block text-sm font-semibold text-charcoal">
+            <label
+              htmlFor="filter-year"
+              className="block text-sm font-semibold text-charcoal"
+            >
               ค้นหาตามปี (พ.ศ. หรือ ค.ศ.)
             </label>
             <input
@@ -408,7 +449,9 @@ export function CatalogExplorer({
             </span>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="filter-min-price" className="sr-only">ราคาต่ำสุด</label>
+                <label htmlFor="filter-min-price" className="sr-only">
+                  ราคาต่ำสุด
+                </label>
                 <input
                   id="filter-min-price"
                   type="number"
@@ -421,7 +464,9 @@ export function CatalogExplorer({
                 />
               </div>
               <div>
-                <label htmlFor="filter-max-price" className="sr-only">ราคาสูงสุด</label>
+                <label htmlFor="filter-max-price" className="sr-only">
+                  ราคาสูงสุด
+                </label>
                 <input
                   id="filter-max-price"
                   type="number"
@@ -435,96 +480,60 @@ export function CatalogExplorer({
               </div>
             </div>
           </div>
+          <div className="filter-actions">
+            <button type="button" onClick={resetFilters}>
+              <RotateCcw size={15} /> ล้างทั้งหมด
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => {
+                setFiltersOpen(false);
+                document
+                  .querySelector<HTMLButtonElement>('[aria-controls="filters"]')
+                  ?.focus();
+              }}
+            >
+              ดูผลลัพธ์ {loading ? "…" : products.length}
+            </button>
+          </div>
         </aside>
 
+        {!filtersOpen && filterCount > 0 && (
+          <div className="filter-summary">
+            {activeFilters.map(({ label, remove }, index) => (
+              <button
+                key={index}
+                onClick={remove}
+                aria-label={`ลบตัวกรอง ${label}`}
+              >
+                {label}
+                <X size={14} />
+              </button>
+            ))}
+          </div>
+        )}
         {/* Results Grid */}
-        <div className="lg:col-span-9">
+        <div className="registry-results" aria-busy={loading}>
           {failed ? (
             <div role="alert" className="py-8 space-y-4">
               <p>โหลดรายการไม่สำเร็จ กรุณาลองอีกครั้ง</p>
-              <button onClick={fetchFiltered} className="btn-secondary">ลองอีกครั้ง</button>
+              <button onClick={fetchFiltered} className="btn-secondary">
+                ลองอีกครั้ง
+              </button>
             </div>
-          ) : loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-              {[1, 2, 3].map((n) => (
-                <div
-                  key={n}
-                  className="h-[420px] bg-beige border border-border rounded-[4px] animate-pulse"
-                />
+          ) : products.length > 0 || loading ? (
+            <div className={viewMode === "grid" ? "lot-grid" : "lot-list"}>
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} />
               ))}
+              {loading && (
+                <div className="results-wait">
+                  <Progress>กำลังอัปเดตรายการ…</Progress>
+                </div>
+              )}
             </div>
-          ) : products.length > 0 ? (
-            viewMode === "grid" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {products.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
-            ) : (
-              /* Editorial Auction-House Catalogue List View (Section 17) */
-              <div className="bg-surface border border-border rounded-[4px] divide-y divide-border">
-                {products.map((p) => {
-                  const front = p.images.find((i) => i.role === "front") ?? p.images[0];
-                  return (
-                    <article
-                      key={p.id}
-                      className="p-5 flex flex-col sm:flex-row items-start sm:items-center gap-5 hover:bg-ivory transition-colors"
-                    >
-                      <Link
-                        href={`/items/${p.slug}`}
-                        className="w-full sm:w-40 aspect-[4/3] bg-beige border border-border rounded-[2px] overflow-hidden shrink-0"
-                      >
-                        {front && (
-                          <img
-                            src={front.url}
-                            alt={front.altTh || p.nameTh}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                          />
-                        )}
-                      </Link>
-                      <div className="flex-1 min-w-0 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="archival-label font-semibold text-brass-dark">
-                            {p.catalogCode}
-                          </span>
-                          <span className="text-border-strong">|</span>
-                          <span className="text-secondary">{p.category.nameTh}</span>
-                          <span className="text-border-strong">|</span>
-                          <span className="text-muted">
-                            {PRODUCT_STATUS_LABELS[p.status]}
-                          </span>
-                        </div>
-                        <Link href={`/items/${p.slug}`}>
-                          <h3 className="text-lg font-semibold text-charcoal hover:text-olive">
-                            {p.nameTh}
-                          </h3>
-                        </Link>
-                        <p className="font-editorial italic text-sm text-secondary">
-                          {p.nameEn}
-                        </p>
-                        <p className="text-xs text-muted">
-                          {p.eraLabel} • {CONDITION_LABELS[p.conditionGrade].th} •{" "}
-                          {AUTHENTICITY_LABELS[p.authenticityStatus] || p.authenticityStatus}
-                        </p>
-                      </div>
-                      <div className="w-full sm:w-auto flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-border shrink-0">
-                        <p className="font-ui-en text-xl font-semibold text-charcoal tabular-nums">
-                          {formatThb(p.priceThb)}
-                        </p>
-                        <Link
-                          href={`/items/${p.slug}`}
-                          className="btn-secondary min-h-[38px] px-4 py-1.5 text-xs"
-                        >
-                          ตรวจชมรายละเอียด
-                        </Link>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )
-          ) : selectedCategoryObj?.curatorialNote && !q && !minPrice && !maxPrice && !year ? (
+          ) : selectedCategoryObj?.curatorialNote && !q && !filterCount ? (
             /* Authentic Curatorial Notice for Categories Awaiting Real Photography (Amulets, Buddha Statues, etc.) */
             <div className="bg-surface border border-border rounded-[4px] p-8 sm:p-10 space-y-8">
               <div className="space-y-3 border-b border-border pb-6">
@@ -532,14 +541,18 @@ export function CatalogExplorer({
                   Curatorial Acquisition In Progress • การจัดทำทะเบียนวัตถุจริง
                 </span>
                 <h2 className="text-2xl font-semibold text-charcoal">
-                  หมวด{selectedCategoryObj.nameTh} อยู่ระหว่างการบันทึกภาพถ่ายและตรวจสอบรายละเอียด
+                  หมวด{selectedCategoryObj.nameTh}{" "}
+                  อยู่ระหว่างการบันทึกภาพถ่ายและตรวจสอบรายละเอียด
                 </h2>
                 <p className="text-base text-secondary leading-relaxed max-w-2xl">
-                  {selectedCategoryObj.curatorialNote.replace("ท่านสามารถลงทะเบียนแจ้งความประสงค์เพื่อรับข้อมูลทันทีเมื่อเปิดให้บูชา", "ติดต่อร้านเพื่อสอบถามรายการที่กำลังตามหา")}
+                  {selectedCategoryObj.curatorialNote.replace(
+                    "ท่านสามารถลงทะเบียนแจ้งความประสงค์เพื่อรับข้อมูลทันทีเมื่อเปิดให้บูชา",
+                    "ติดต่อร้านเพื่อสอบถามรายการที่กำลังตามหา",
+                  )}
                 </p>
               </div>
 
-              <ShopContact/>
+              <ShopContact />
             </div>
           ) : (
             <div className="bg-surface border border-border rounded-[4px] p-12 text-center space-y-4">
@@ -549,7 +562,11 @@ export function CatalogExplorer({
               <p className="text-sm text-secondary">
                 ลองปรับลดตัวกรองบางรายการ หรือค้นหาด้วยคำสำคัญอื่น
               </p>
-              <button type="button" onClick={resetFilters} className="btn-secondary">
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="btn-secondary"
+              >
                 ล้างตัวกรองทั้งหมด
               </button>
             </div>

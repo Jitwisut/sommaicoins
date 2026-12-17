@@ -2,7 +2,7 @@
 import { ShopContact } from "@/components/ShopContact";
 
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
-import Link from "next/link";
+import Link from "@/components/NavigationLink";
 import {
   ArrowLeft,
   ExternalLink,

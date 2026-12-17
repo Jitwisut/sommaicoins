@@ -27,27 +27,37 @@ interface ShowcaseAdminRow {
   images: Array<{ url: string }>;
 }
 
-export function AdminShowcasePanel() {
+export function AdminShowcasePanel({
+  run,
+}: {
+  run: (message: string, action: () => Promise<unknown>) => Promise<void>;
+}) {
   const { showToast } = useStore();
   const [products, setProducts] = useState<ShowcaseAdminRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, Partial<ShowcaseAdminRow>>>({});
+  const [drafts, setDrafts] = useState<
+    Record<string, Partial<ShowcaseAdminRow>>
+  >({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async (refresh = false) => {
+    if (!refresh) setLoading(true);
+    setFailed(false);
     try {
       const res = await fetch("/api/admin/products", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const sorted: ShowcaseAdminRow[] = (data.products || []).sort(
-          (a: ShowcaseAdminRow, b: ShowcaseAdminRow) => {
-            if (a.isHeroShowcase !== b.isHeroShowcase) return a.isHeroShowcase ? -1 : 1;
-            return (a.heroOrder || 99) - (b.heroOrder || 99);
-          }
-        );
-        setProducts(sorted);
-      }
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      const sorted: ShowcaseAdminRow[] = (data.products || []).sort(
+        (a: ShowcaseAdminRow, b: ShowcaseAdminRow) => {
+          if (a.isHeroShowcase !== b.isHeroShowcase)
+            return a.isHeroShowcase ? -1 : 1;
+          return (a.heroOrder || 99) - (b.heroOrder || 99);
+        },
+      );
+      setProducts(sorted);
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -59,7 +69,7 @@ export function AdminShowcasePanel() {
 
   const getVal = <K extends keyof ShowcaseAdminRow>(
     p: ShowcaseAdminRow,
-    key: K
+    key: K,
   ): ShowcaseAdminRow[K] => {
     const d = drafts[p.id];
     if (d && d[key] !== undefined) return d[key] as ShowcaseAdminRow[K];
@@ -95,13 +105,15 @@ export function AdminShowcasePanel() {
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        showToast(`บันทึกการตั้งค่า Showcase ของ ${p.catalogCode} เรียบร้อยแล้ว`);
+        showToast(
+          `บันทึกการตั้งค่า Showcase ของ ${p.catalogCode} เรียบร้อยแล้ว`,
+        );
         setDrafts((prev) => {
           const next = { ...prev };
           delete next[p.id];
           return next;
         });
-        load();
+        await load(true);
       } else {
         const d = await res.json();
         showToast(d.error || "บันทึกไม่สำเร็จ");
@@ -112,38 +124,50 @@ export function AdminShowcasePanel() {
   };
 
   const uploadCutout = async (id: string, file: File) => {
-    const {ok, data} = await uploadFileParts(file, "products");
+    const { ok, data } = await uploadFileParts(file, "products");
     if (ok && data.url) {
       setField(id, { showcaseCutoutUrl: data.url });
-      showToast("อัปโหลดภาพ Preview ไดคัทเรียบร้อย กดบันทึกเพื่อนำไปแสดงบนหน้าแรก");
+      showToast(
+        "อัปโหลดภาพ Preview ไดคัทเรียบร้อย กดบันทึกเพื่อนำไปแสดงบนหน้าแรก",
+      );
     } else {
       showToast(data.error || "อัปโหลดไม่สำเร็จ");
     }
   };
 
+  if (failed)
+    return (
+      <div role="alert">
+        โหลดข้อมูลไม่สำเร็จ{" "}
+        <button className="btn-secondary" onClick={() => load()}>
+          ลองใหม่
+        </button>
+      </div>
+    );
   if (loading) {
-    return <p className="text-sm text-secondary py-8">กำลังโหลดข้อมูล Showcase Configurator...</p>;
+    return <p className="text-sm text-secondary py-8">กำลังโหลดสไลด์…</p>;
   }
 
-  const activeCount = products.filter((p) => getVal(p, "isHeroShowcase")).length;
+  const activeCount = products.filter((p) =>
+    getVal(p, "isHeroShowcase"),
+  ).length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
         <div>
           <p className="archival-label text-xs font-semibold text-brass-dark">
-            Interactive 5-Item Stage Configurator
+            Showcase
           </p>
           <h2 className="text-xl font-semibold text-charcoal mt-0.5">
-            ตั้งค่าวัตถุจัดแสดง 5 ชิ้นบน Full-Screen Showcase
+            เลือกวัตถุจัดแสดงบนหน้าแรก
           </h2>
           <p className="text-xs text-secondary mt-1">
-            กำหนดลำดับ สีพื้นหลัง Exhibition Panel (Solid Color 5 ธีม), ขนาด (Scale), ตำแหน่งแนวตั้ง,
-            มุมกล้องเริ่มต้น และภาพไดคัทโดยไม่ต้องแก้ซอร์สโค้ด
+            เลือกภาพ ธีมสี และลำดับการแสดง แล้วบันทึกทีละชิ้น
           </p>
         </div>
         <span className="px-3 py-1.5 bg-olive text-ivory text-xs font-semibold rounded-[4px]">
-          เปิดแสดงใน Showcase อยู่ {activeCount} / 5 ชิ้น
+          เปิดแสดง {activeCount} / 5 ชิ้น
         </span>
       </div>
 
@@ -151,14 +175,15 @@ export function AdminShowcasePanel() {
         {products.map((p) => {
           const enabled = getVal(p, "isHeroShowcase");
           const themeId = getVal(p, "showcaseTheme");
-          const palette = COLLECTION_THEMES[themeId] ?? COLLECTION_THEMES.SILVER_COIN;
+          const palette =
+            COLLECTION_THEMES[themeId] ?? COLLECTION_THEMES.SILVER_COIN;
           const previewUrl = getVal(p, "showcaseCutoutUrl") || p.images[0]?.url;
 
           return (
             <div
               key={p.id}
               className={`bg-surface border rounded-[5px] p-5 space-y-4 ${
-                enabled ? "border-charcoal" : "border-border opacity-85"
+                enabled ? "border-charcoal" : "border-border "
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
@@ -176,11 +201,15 @@ export function AdminShowcasePanel() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-brass-dark">{p.catalogCode}</p>
-                    <p className="font-semibold text-charcoal truncate max-w-md">{p.nameTh}</p>
+                    <p className="text-xs font-semibold text-brass-dark">
+                      {p.catalogCode}
+                    </p>
+                    <p className="font-semibold text-charcoal truncate max-w-md">
+                      {p.nameTh}
+                    </p>
                     <p className="text-xs text-muted">
-                      3D: {p.modelGlbUrl ? "GLB จริง" : p.artifactType3D} • ธีมสี:{" "}
-                      {palette.labelTh} ({palette.panel})
+                      3D: {p.modelGlbUrl ? "GLB จริง" : p.artifactType3D} •
+                      ธีมสี: {palette.labelTh} ({palette.panel})
                     </p>
                   </div>
                 </div>
@@ -190,15 +219,17 @@ export function AdminShowcasePanel() {
                     <input
                       type="checkbox"
                       checked={enabled}
-                      onChange={(e) => setField(p.id, { isHeroShowcase: e.target.checked })}
+                      onChange={(e) =>
+                        setField(p.id, { isHeroShowcase: e.target.checked })
+                      }
                       className="w-4 h-4 accent-charcoal"
                     />
-                    แสดงใน Showcase
+                    แสดงในสไลด์
                   </label>
                   <button
                     type="button"
                     disabled={savingId === p.id}
-                    onClick={() => saveRow(p)}
+                    onClick={() => run("กำลังบันทึกสไลด์…", () => saveRow(p))}
                     className="btn-primary min-h-[38px] px-4 py-1.5 text-xs"
                   >
                     <Check className="w-3.5 h-3.5" />
@@ -218,27 +249,34 @@ export function AdminShowcasePanel() {
                       min={1}
                       max={10}
                       value={getVal(p, "heroOrder")}
-                      onChange={(e) => setField(p.id, { heroOrder: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setField(p.id, { heroOrder: Number(e.target.value) })
+                      }
                       className="input-archival text-xs min-h-[38px]"
                     />
                   </div>
 
                   <div>
                     <label className="block font-medium text-secondary mb-1">
-                      ธีมสี Exhibition Panel (Solid)
+                      ธีมสีพื้นหลัง
                     </label>
                     <select
                       value={themeId}
                       onChange={(e) =>
-                        setField(p.id, { showcaseTheme: e.target.value as ShowcaseTheme })
+                        setField(p.id, {
+                          showcaseTheme: e.target.value as ShowcaseTheme,
+                        })
                       }
                       className="input-archival text-xs min-h-[38px]"
                     >
-                      {(Object.keys(COLLECTION_THEMES) as ShowcaseTheme[]).map((k) => (
-                        <option key={k} value={k}>
-                          {COLLECTION_THEMES[k].labelTh} ({COLLECTION_THEMES[k].panel})
-                        </option>
-                      ))}
+                      {(Object.keys(COLLECTION_THEMES) as ShowcaseTheme[]).map(
+                        (k) => (
+                          <option key={k} value={k}>
+                            {COLLECTION_THEMES[k].labelTh} (
+                            {COLLECTION_THEMES[k].panel})
+                          </option>
+                        ),
+                      )}
                     </select>
                   </div>
 
@@ -252,7 +290,11 @@ export function AdminShowcasePanel() {
                       min={0.6}
                       max={1.4}
                       value={getVal(p, "showcaseScale")}
-                      onChange={(e) => setField(p.id, { showcaseScale: Number(e.target.value) })}
+                      onChange={(e) =>
+                        setField(p.id, {
+                          showcaseScale: Number(e.target.value),
+                        })
+                      }
                       className="input-archival text-xs min-h-[38px]"
                     />
                   </div>
@@ -266,14 +308,18 @@ export function AdminShowcasePanel() {
                         type="number"
                         value={getVal(p, "showcaseOffsetY")}
                         onChange={(e) =>
-                          setField(p.id, { showcaseOffsetY: Number(e.target.value) })
+                          setField(p.id, {
+                            showcaseOffsetY: Number(e.target.value),
+                          })
                         }
                         className="input-archival text-xs min-h-[38px]"
                       />
                       <select
                         value={getVal(p, "showcaseCameraAngle")}
                         onChange={(e) =>
-                          setField(p.id, { showcaseCameraAngle: e.target.value })
+                          setField(p.id, {
+                            showcaseCameraAngle: e.target.value,
+                          })
                         }
                         className="input-archival text-xs min-h-[38px]"
                       >
@@ -291,7 +337,9 @@ export function AdminShowcasePanel() {
                     </label>
                     <input
                       value={getVal(p, "showcaseHeadlineTh") || ""}
-                      onChange={(e) => setField(p.id, { showcaseHeadlineTh: e.target.value })}
+                      onChange={(e) =>
+                        setField(p.id, { showcaseHeadlineTh: e.target.value })
+                      }
                       className="input-archival text-xs min-h-[38px]"
                     />
                   </div>
@@ -302,7 +350,9 @@ export function AdminShowcasePanel() {
                     </label>
                     <input
                       value={getVal(p, "showcaseSubwordTh") || ""}
-                      onChange={(e) => setField(p.id, { showcaseSubwordTh: e.target.value })}
+                      onChange={(e) =>
+                        setField(p.id, { showcaseSubwordTh: e.target.value })
+                      }
                       className="input-archival text-xs min-h-[38px]"
                     />
                   </div>
@@ -344,7 +394,8 @@ export function AdminShowcasePanel() {
                         className="sr-only"
                         onChange={(e) => {
                           const f = e.target.files?.[0];
-                          if (f) uploadCutout(p.id, f);
+                          if (f)
+                            run("กำลังอัปโหลด…", () => uploadCutout(p.id, f));
                         }}
                       />
                     </label>

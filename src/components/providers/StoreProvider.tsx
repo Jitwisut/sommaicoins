@@ -144,12 +144,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [toastShowCartLink, setToastShowCartLink] = useState(false);
   const [flying, setFlying] = useState<FlyingArtifact | null>(null);
 
+  const toastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
   const showToast = useCallback((msg: string, showCartLink = false) => {
     setToastMessage(msg);
     setToastShowCartLink(showCartLink);
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 4200);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMessage(null), 4200);
   }, []);
 
   const refreshSession = useCallback(async () => {
@@ -264,7 +266,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) throw new Error("Logout failed");
     setUser(null);
     setCartCount(0);
     setWishlistIds([]);
@@ -302,7 +305,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-70 max-w-md bg-olive text-ivory border border-brass px-5 py-3.5 rounded-[5px] text-sm font-medium flex items-center gap-4"
+          className="notice fixed bottom-6 right-6 z-70 max-w-md bg-olive text-ivory border border-brass px-5 py-3.5 rounded-[5px] text-sm font-medium flex items-center gap-4"
         >
           <span>{toastMessage}</span>
           {toastShowCartLink && (
